@@ -2,6 +2,8 @@
 
 ## Next
 
+## 0.3.7
+
 - A new first-run permission guide shows Screen Recording and Accessibility
   with live status. **Allow** opens the right System Settings pane and keeps
   a Yetda card below it that you drag into the list, with the + button as a
