@@ -46,8 +46,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if Settings.doubleCommandCapture { doubleCommand.start() }
         if Settings.redactSecrets || Settings.pasteText {
-            // On macOS 27 this compiles the OCR model, around 20 s on first
-            // launch; captures taken meanwhile wait for it.
+            // Prepare OCR before the first capture. macOS 26 and later use the
+            // fast recognizer here to avoid the accurate model's ~20 s startup.
             statusMenu.ongoing = "⏳ OCR"
             TextRecognizer.warmUp { [weak self] in
                 Task { @MainActor in self?.statusMenu.ongoing = nil }

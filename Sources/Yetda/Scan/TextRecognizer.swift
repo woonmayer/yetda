@@ -43,10 +43,16 @@ struct RecognizedLine: Sendable {
 /// On-device text recognition (Vision).
 enum TextRecognizer {
     /// Loads the OCR model in the background; the first recognition otherwise
-    /// takes a few seconds (around 20 s on macOS 27, which compiles it).
+    /// takes a few seconds. macOS 26 and later start with the fast recognizer
+    /// because compiling the accurate model can take around 20 seconds.
     static func warmUp(done: @escaping @Sendable () -> Void = {}) {
         DispatchQueue.global(qos: .utility).async {
-            defer { done() }
+            let started = ContinuousClock.now
+            defer {
+                let elapsed = started.duration(to: .now)
+                log.notice("text recognition warmed up in \(String(describing: elapsed), privacy: .public)")
+                done()
+            }
             guard let context = CGContext(
                 data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
@@ -58,10 +64,9 @@ enum TextRecognizer {
     /// The image's text lines, top to bottom, then left to right; nil if
     /// recognition failed (as opposed to finding no text).
     ///
-    /// One recognition at a time: on macOS 27 the first one compiles the
-    /// model into the app's cache (around 20 s), and a second one started
-    /// meanwhile fails with E5RT error 13. So later captures wait for it
-    /// instead. A failed round is retried once, then with fallbacks.
+    /// One recognition at a time because Vision can fail when two requests
+    /// initialize a model concurrently. A failed round is retried once, then
+    /// with fallbacks. The first setup that works is reused for this launch.
     static func lines(in image: CGImage) -> [RecognizedLine]? {
         gate.lock()
         busy.withLock { $0 = true }
@@ -69,8 +74,9 @@ enum TextRecognizer {
             busy.withLock { $0 = false }
             gate.unlock()
         }
+        let start = preferred.withLock { $0 }
         for round in 1...2 {
-            for attempt in Attempt.allCases {
+            for attempt in Attempt.allCases where attempt.rawValue >= start.rawValue {
                 let request = makeRequest(attempt)
                 do {
                     try VNImageRequestHandler(cgImage: image).perform([request])
@@ -78,7 +84,10 @@ enum TextRecognizer {
                     log.error("text recognition failed (\(attempt.name, privacy: .public), round \(round)): \(String(describing: error), privacy: .public)")
                     continue
                 }
-                if attempt != .standard || round > 1 {
+                if attempt != start {
+                    preferred.withLock { $0 = attempt }
+                    log.notice("text recognition worked with \(attempt.name, privacy: .public); using it from now on")
+                } else if round > 1 {
                     log.notice("text recognition worked with \(attempt.name, privacy: .public) in round \(round)")
                 }
                 return (request.results ?? [])
@@ -100,6 +109,14 @@ enum TextRecognizer {
 
     private static let gate = NSLock()
     private static let busy = OSAllocatedUnfairLock(initialState: false)
+    private static let preferred = OSAllocatedUnfairLock(initialState: initialAttempt)
+
+    /// On macOS 26 and later the accurate recognizer can spend about 20 seconds
+    /// compiling; on macOS 27 it can then fail with E5RT error 13. The fast
+    /// recognizer starts immediately instead of holding every capture.
+    private static var initialAttempt: Attempt {
+        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 ? .fast : .standard
+    }
 
     /// Recognition setups, most capable first.
     private enum Attempt: Int, CaseIterable {

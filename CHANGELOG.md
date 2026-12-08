@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.6
+
+- OCR no longer spends around 20 seconds compiling the accurate model when
+  Yetda starts on macOS 26 or later. It starts with the fast on-device
+  recognizer; earlier macOS versions keep the more accurate recognizer.
+- Once an OCR fallback works, Yetda reuses it for the rest of the launch
+  instead of retrying slower broken setups for every capture.
+
 ## 0.3.5
 
 - **macOS 27 OCR, for real this time:** macOS 27 has a Vision bug where the
