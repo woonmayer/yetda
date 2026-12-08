@@ -7,10 +7,7 @@ import YetdaCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = CaptureStore()
-    private let autoPaster = AutoPaster(
-        extraTerminals: { Settings.extraTerminalBundleIDs },
-        pasteKeyByApp: { Settings.pasteKeyByApp }
-    )
+    private let autoPaster = AutoPaster(pasteKeyByApp: { Settings.pasteKeyByApp })
     private lazy var captures = CaptureController(store: store, autoPaster: autoPaster)
     private lazy var statusMenu = StatusMenu(store: store, handlers: menuHandlers)
     private lazy var doubleCommand = DoubleCommandMonitor { [weak self] in self?.captures.capture() }
@@ -65,11 +62,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             deliver: { [weak self] url in self?.captures.deliver(url) },
             pasteUnmasked: { [weak self] in self?.captures.pasteUnmasked() },
             hasUnmasked: { [weak self] in self?.captures.hasUnmasked ?? false },
-            nextPasteTarget: { [weak self] in self?.autoPaster.nextTargetBundleID },
+            nextPasteTarget: { [weak self] in self?.autoPaster.frontmostTarget()?.bundleIdentifier },
             doubleCommandChanged: { [weak self] enabled in
                 if enabled { self?.doubleCommand.start() } else { self?.doubleCommand.stop() }
-            },
-            terminalsChanged: { [weak self] in self?.autoPaster.noticeFrontmostApp() }
+            }
         )
     }
 

@@ -14,7 +14,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         /// Bundle ID of the app the next capture is pasted into.
         var nextPasteTarget: @MainActor () -> String?
         var doubleCommandChanged: @MainActor (Bool) -> Void
-        var terminalsChanged: @MainActor () -> Void
     }
 
     private static let flashDuration: Duration = .seconds(3)
@@ -155,10 +154,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         accessibilityWarning.isHidden = !needsAccessibility || Permissions.hasAccessibility()
     }
 
-    /// "Paste Into ▸": the apps a capture can be pasted into — the built-in
-    /// terminals and agent apps found on this Mac, then the ones the user
-    /// added — each with its paste key, which can be changed. The capture
-    /// goes to whichever of them was used last, named in the item's title.
+    /// "Paste Into ▸": the app in front will get the next capture. The
+    /// submenu configures per-app paste-key exceptions.
     private func refreshPasteIntoMenu() {
         let next = handlers.nextPasteTarget()
         pasteIntoItem.title = "Paste Into: \(next.map(Self.appName) ?? "—")"
@@ -171,9 +168,9 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let rows = PasteTarget.menuRows(extra: extra, perApp: Settings.pasteKeyByApp) {
             NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil
         }
-        addNote("Pastes into the one you used last.", to: submenu)
+        addNote("Pastes back into the app used when capture starts.", to: submenu)
         for (title, section, removable) in [
-            ("Terminals", rows.terminals, false), ("Agent Apps", rows.agentApps, false), ("Added", rows.added, true),
+            ("Terminals", rows.terminals, false), ("Agent Apps", rows.agentApps, false), ("Customized", rows.added, true),
         ] where !section.isEmpty {
             submenu.addItem(.separator())
             addNote(title, to: submenu)
@@ -186,10 +183,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let front = NSWorkspace.shared.frontmostApplication
         frontAppBundleID = front?.bundleIdentifier
         if let id = frontAppBundleID, id != Bundle.main.bundleIdentifier,
-           !PasteTarget.isPasteTarget(bundleID: id, extra: extra) {
-            configure(NSMenuItem(), "Add “\(front?.localizedName ?? id)”", #selector(addFrontApp), in: submenu)
+           !PasteTarget.builtInBundleIDs.contains(id), !extra.contains(id) {
+            configure(NSMenuItem(), "Customize “\(front?.localizedName ?? id)”…", #selector(addFrontApp), in: submenu)
         }
-        configure(NSMenuItem(), "Add App…", #selector(addAppFromFolder), in: submenu)
+        configure(NSMenuItem(), "Customize App…", #selector(addAppFromFolder), in: submenu)
     }
 
     private func addNote(_ title: String, to menu: NSMenu) {
@@ -317,8 +314,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = true
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        panel.message = "Choose apps for Yetda to paste captures into."
-        panel.prompt = "Add"
+        panel.message = "Choose apps that need a custom paste key."
+        panel.prompt = "Customize"
         NSApp.activate(ignoringOtherApps: true)
         let chosen = panel.runModal() == .OK ? panel.urls.compactMap { Bundle(url: $0)?.bundleIdentifier } : []
         NSApp.hide(nil) // hand focus back to the app the user was in
@@ -329,7 +326,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         let new = bundleIDs.filter { !PasteTarget.builtInBundleIDs.contains($0) }
         guard !new.isEmpty else { return }
         Settings.extraTerminalBundleIDs.formUnion(new)
-        handlers.terminalsChanged()
     }
 
     @objc private func choosePasteKeyForApp(_ sender: NSMenuItem) {
@@ -342,7 +338,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         guard let bundleID = sender.representedObject as? String else { return }
         Settings.extraTerminalBundleIDs.remove(bundleID)
         Settings.pasteKeyByApp[bundleID] = nil
-        handlers.terminalsChanged()
     }
 
     @objc private func toggleSkill(_ sender: NSMenuItem) {

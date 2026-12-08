@@ -1,5 +1,11 @@
 # Changelog
 
+## Next
+
+- Auto-paste now returns every capture to the app that was in front when the
+  capture started, instead of the most recently used app from a fixed target
+  list. Per-app ⌃V/⌘V overrides still apply, and Orca now defaults to ⌘V.
+
 ## 0.3.6
 
 - OCR no longer spends around 20 seconds compiling the accurate model when

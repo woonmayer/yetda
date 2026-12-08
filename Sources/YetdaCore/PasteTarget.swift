@@ -1,9 +1,8 @@
 import Foundation
 
-/// Decides which apps Yetda auto-pastes into, and which key pastes an image
-/// there: terminal emulators, where coding agents (Claude Code, Codex,
-/// Gemini CLI, …) run, and the agents' own desktop apps (Claude, Codex,
-/// ChatGPT). Users can add any other app, and pick ⌃V or ⌘V for it.
+/// Decides which key pastes an image into an app. Known terminal emulators
+/// keep their terminal-friendly defaults; every other Mac app uses ⌘V.
+/// Users can override the key for any app.
 public enum PasteTarget {
     public enum PasteKey: String, Equatable, Sendable { case controlV, commandV }
 
@@ -19,6 +18,7 @@ public enum PasteTarget {
     // Terminals that keep Ctrl+V for themselves; agents there take an image paste on ⌘V.
     private static let commandVTerminalBundleIDs: Set<String> = [
         "com.googlecode.iterm2",
+        "com.stablyai.orca",
     ]
     private static let commandVBundleIDs = commandVTerminalBundleIDs.union(agentAppBundleIDs)
 
@@ -35,7 +35,7 @@ public enum PasteTarget {
     ) -> PasteKey {
         if let bundleID = bundleID, let chosen = perApp[bundleID] { return chosen }
         if let override = override { return override }
-        guard let bundleID = bundleID else { return .controlV }
+        guard let bundleID = bundleID else { return .commandV }
         if commandVBundleIDs.contains(bundleID) { return .commandV }
         return terminalBundleIDs.contains(bundleID) ? .controlV : .commandV
     }
@@ -86,9 +86,4 @@ public enum PasteTarget {
         )
     }
 
-    /// A terminal, an agent's desktop app, or an app the user added.
-    public static func isPasteTarget(bundleID: String?, extra: Set<String> = []) -> Bool {
-        guard let bundleID = bundleID else { return false }
-        return terminalBundleIDs.contains(bundleID) || agentAppBundleIDs.contains(bundleID) || extra.contains(bundleID)
-    }
 }

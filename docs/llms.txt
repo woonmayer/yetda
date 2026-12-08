@@ -1,6 +1,6 @@
 # Yetda
 
-> Yetda (옜다, Korean for "here, take it") is a free, open-source macOS menu bar app that puts a screenshot straight into a coding agent — Claude Code, Codex CLI, Gemini CLI, opencode, Cursor CLI and others in the terminal, or the Claude, Codex and ChatGPT desktop apps. Tap ⌘ twice (or press ⌘⇧2), drag a region, and the image is pasted into the terminal or app you used last. API keys, tokens and passwords in the capture are blacked out on-device first. Tagline: "Show your agent the screen. Not your keys."
+> Yetda (옜다, Korean for "here, take it") is a free, open-source macOS menu bar app that puts a screenshot straight into a coding agent — Claude Code, Codex CLI, Gemini CLI, opencode, Cursor CLI and others in the terminal, or the Claude, Codex and ChatGPT desktop apps. Tap ⌘ twice (or press ⌘⇧2), drag a region, and the image is pasted back into the app where the capture started. API keys, tokens and passwords in the capture are blacked out on-device first. Tagline: "Show your agent the screen. Not your keys."
 
 Key facts:
 
@@ -9,8 +9,8 @@ Key facts:
 - Price: free. License: MIT. Source: https://github.com/woonmayer/yetda
 - Privacy: no network access and no analytics; OCR and secret detection run on the Mac. Captures are kept in `~/Yetda/` and deleted after 7 days.
 - Permissions: Screen Recording (to capture) and Accessibility (to paste into the terminal and detect the ⌘⌘ tap). Yetda does not record what you type.
-- Desktop apps: also pastes into the Claude, Codex and ChatGPT desktop apps, and any app added from the menu (Paste Into → Add App…; ⌃V or ⌘V per app).
-- Terminals: Terminal, iTerm2, Ghostty, Warp, WezTerm, kitty, Alacritty, Hyper and more; any other app can be added from the menu.
+- Paste target: the app in front when capture starts; no app list or setup is needed. Paste Into configures per-app ⌃V or ⌘V exceptions.
+- Terminals: Terminal, iTerm2, Ghostty, Warp, WezTerm, kitty, Alacritty, Hyper, Orca and more, with terminal-friendly paste-key defaults.
 - Several screenshots at once: the bundled `/shots` skill for Claude Code and Codex feeds all pending captures into the session.
 - Paste an earlier capture: ⌘⇧1 opens a thumbnail menu of the 10 newest captures.
 

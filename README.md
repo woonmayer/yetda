@@ -11,7 +11,7 @@
 <p align="center"><img src="assets/demo.gif" width="720" alt="Tap ⌘ twice, drag over an error with an API key in it; the key is blacked out and the screenshot lands in a terminal agent, then in an agent's desktop app"></p>
 
 - **One shot, right now** — tap ⌘ twice, select a region, and Yetda pastes
-  it straight into the terminal or agent app you used last. No files to manage.
+  it straight back into the app where you started the capture. No files to manage.
 - **Secrets stay yours** — API keys, tokens and passwords in the shot are
   blacked out on your Mac before the image goes anywhere: on-device OCR, plus
   Apple's on-device LLM on Macs with Apple Intelligence. No cloud, no network.
@@ -20,13 +20,13 @@
 
 ## Works with
 
-Yetda puts the image on the clipboard and presses the paste key in the last
-terminal or agent desktop app you used, so it works with any agent that
-accepts a pasted image:
+Yetda puts the image on the clipboard and presses the paste key in the app
+where you started the capture, so it works with any app that accepts a pasted
+image:
 
 | Agent | Paste key on macOS | Status |
 |---|---|---|
-| Claude Code | `Ctrl+V` (`⌘V` in iTerm2) | tested |
+| Claude Code | `Ctrl+V` (`⌘V` in iTerm2 and Orca) | tested |
 | Codex CLI | `Ctrl+V` | should work |
 | Gemini CLI | `Ctrl+V` | should work |
 | opencode | `Ctrl+V` | should work |
@@ -91,12 +91,10 @@ app. If captures come out blank, the permission isn't granted yet.
   so ⌘⇧2 is free), or **tap ⌘ twice** (needs Accessibility, like auto-paste).
   Select a region — or press Space to capture a window. The image lands on
   your clipboard **and** in `~/Yetda/`.
-- **Auto-paste:** right after the capture, Yetda brings the paste target you
-  used most recently — a terminal, an agent desktop app, or an app you added —
-  to the front and presses the paste key for you (`Ctrl+V`; `⌘V` in iTerm2) — the image lands
-  straight in your agent's prompt. Works with Terminal, iTerm2, Ghostty, Warp,
-  WezTerm, kitty, Alacritty, Hyper, cmux, Orca and Kaku (add others from the
-  menu, or see [Configuration](#configuration)). Needs **Accessibility** permission (macOS
+- **Auto-paste:** right after the capture, Yetda brings back the app that was
+  in front when the capture started and presses its paste key (`⌘V` for Mac
+  apps; terminal-friendly defaults for known terminals). Per-app key overrides
+  are available under **Paste Into**. Needs **Accessibility** permission (macOS
   asks on first use; grant it under System Settings → Privacy & Security →
   Accessibility). Turn it off from the menu to get clipboard-only.
 - **Paste manually:** with auto-paste off, press `Ctrl+V` in the terminal (`⌘V` in iTerm2).
@@ -122,12 +120,10 @@ app. If captures come out blank, the permission isn't granted yet.
   - **Paste Recent** — same thumbnail list as ⌘⇧1
   - **Clear (N)** — empty the capture queue
   - **Auto-paste** — toggle auto-paste (on by default)
-  - **Paste Into: <app>** — names the app the next capture goes to (the one
-    you used last) and lists every target: the terminals and agent apps on
-    your Mac, then the apps you added, each with its paste key (`Ctrl+V` in
-    terminals, `⌘V` in iTerm2 and apps). Pick a different key per app;
-    **Add “<app>”** adds the app you were just in, **Add App…** any app from
-    a Finder dialog, and an added app can be removed again
+  - **Paste Into: <app>** — names the app currently in front, which will get
+    the next capture. Every app works without setup. The submenu lets you pick
+    a different `Ctrl+V` or `⌘V` key per app with **Customize “<app>”…** or
+    **Customize App…**
   - **Capture with ⌘⌘** — toggle the double-tap trigger (on by default; turn it
     off if another app, e.g. Codex, also uses ⌘⌘)
   - **Paste Last Capture Without Hiding** — shown after a capture had secrets masked
@@ -224,7 +220,7 @@ Sources/Yetda/
   App/       launch and wiring
   Menu/      menu bar item, badge, settings toggles, Paste Recent
   Capture/   capture → deliver pipeline, screencapture runner, folder watcher
-  Paste/     auto-paste into the last terminal, synthetic paste keystroke, clipboard
+  Paste/     auto-paste back into the capture's starting app, paste keystroke, clipboard
   Scan/      on-device OCR, secret masking, Apple's on-device model check
   Input/     ⌘⇧2 / ⌘⇧1 hotkeys (Carbon, no permission), ⌘⌘ monitor
   System/    settings, permissions, migration from ClipShot

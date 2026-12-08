@@ -80,10 +80,10 @@
   },
   {
    "@type": "Question",
-   "name": "제 터미널이 목록에 없어요.",
+   "name": "어느 앱으로 붙여넣나요?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "그 앱을 쓰다가 메뉴바 메뉴의 Paste Into에서 Add “앱 이름”을 고르거나, Add App…으로 아무 앱이나 고르면 돼요. 앱마다 ⌃V·⌘V를 고를 수 있어요."
+    "text": "캡처를 시작할 때 앞에 있던 앱으로 자동으로 붙어요. 앱 목록이나 설정은 필요 없고, Paste Into에서 앱별 ⌃V·⌘V만 바꿀 수 있어요."
    }
   },
   {
@@ -107,7 +107,7 @@
    "name": "어떤 에이전트에서 동작하나요?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "붙여넣은 이미지를 받는 터미널 에이전트라면 다 돼요: Claude Code, Codex, Gemini CLI, opencode 등. Yetda는 ⌃V(iTerm2는 ⌘V)를 눌러요. Cursor CLI처럼 어디서든 ⌘V를 쓰는 에이전트라면 메뉴의 Paste Into에서 그 터미널을 ⌘V로 바꾸세요. Claude·Codex·ChatGPT 데스크톱 앱에도 ⌘V로 붙여요. 다른 앱도 메뉴에서 추가할 수 있어요. /shots 스킬은 Claude Code와 Codex에서 동작해요."
+    "text": "붙여넣은 이미지를 받는 앱이라면 다 돼요: Claude Code, Codex, Gemini CLI, opencode, 데스크톱 에이전트 등. Yetda는 캡처를 시작한 앱으로 돌아가 맞는 키로 붙여요. 앱별 ⌃V·⌘V는 Paste Into에서 바꿀 수 있어요. /shots 스킬은 Claude Code와 Codex에서 동작해요."
    }
   }
  ]
@@ -241,8 +241,8 @@ footer .name { margin-right: auto; }
   <section class="feature" id="paste">
     <div>
       <h2>쓰던 데로 붙어요.</h2>
-      <p>마지막에 쓰던 터미널이나 앱으로, 그 앱에 맞는 키로 붙여요.</p>
-      <p>Terminal, iTerm2, Ghostty, Warp, WezTerm, kitty, Alacritty, Hyper, cmux, Orca, Kaku, 그리고 Claude·Codex·ChatGPT 앱. 다른 앱도 메뉴에서 추가할 수 있어요.</p>
+      <p>캡처를 시작한 앱으로, 그 앱에 맞는 키로 붙여요.</p>
+      <p>아무 앱이나 설정 없이 동작해요. 특별한 붙여넣기 키가 필요한 앱만 메뉴에서 바꾸면 돼요.</p>
     </div>
     <video class="clip" data-src="../clip-paste.mp4" poster="../clip-paste-poster.jpg" muted loop playsinline preload="none" aria-hidden="true"></video>
   </section>
@@ -284,8 +284,8 @@ open /Applications/Yetda.app</pre>
       <p>⌘ 두 번 누르기를 알아채고, 터미널에서 붙여넣기 키를 누르기 위해서예요. 권한이 없어도 캡처는 클립보드에 들어가니 직접 붙여넣으면 돼요.</p>
     </details>
     <details>
-      <summary>제 터미널이 목록에 없어요.</summary>
-      <p>그 앱을 쓰다가 메뉴바 메뉴의 <em>Paste Into</em>에서 <em>Add “앱 이름”</em>을 고르거나, <em>Add App…</em>으로 아무 앱이나 고르면 돼요. 앱마다 <kbd>⌃V</kbd>·<kbd>⌘V</kbd>를 고를 수 있어요.</p>
+      <summary>어느 앱으로 붙여넣나요?</summary>
+      <p>캡처를 시작할 때 앞에 있던 앱으로 자동으로 붙어요. 앱 목록이나 설정은 필요 없고, <em>Paste Into</em>에서 앱별 <kbd>⌃V</kbd>·<kbd>⌘V</kbd>만 바꿀 수 있어요.</p>
     </details>
     <details>
       <summary>Codex(또는 다른 앱)가 이미 ⌘⌘를 써요.</summary>
@@ -297,7 +297,7 @@ open /Applications/Yetda.app</pre>
     </details>
     <details>
       <summary>어떤 에이전트에서 동작하나요?</summary>
-      <p>붙여넣은 이미지를 받는 터미널 에이전트라면 다 돼요: Claude Code, Codex, Gemini CLI, opencode 등. Yetda는 <kbd>⌃V</kbd>(iTerm2는 <kbd>⌘V</kbd>)를 눌러요. Cursor CLI처럼 어디서든 <kbd>⌘V</kbd>를 쓰는 에이전트라면 메뉴의 <em>Paste Into</em>에서 그 터미널을 <kbd>⌘V</kbd>로 바꾸세요. Claude·Codex·ChatGPT 데스크톱 앱에도 <kbd>⌘V</kbd>로 붙여요. 다른 앱도 메뉴에서 추가할 수 있어요. <code>/shots</code> 스킬은 Claude Code와 Codex에서 동작해요.</p>
+      <p>붙여넣은 이미지를 받는 앱이라면 다 돼요: Claude Code, Codex, Gemini CLI, opencode, 데스크톱 에이전트 등. Yetda는 캡처를 시작한 앱으로 돌아가 맞는 키로 붙여요. 앱별 <kbd>⌃V</kbd>·<kbd>⌘V</kbd>는 <em>Paste Into</em>에서 바꿀 수 있어요. <code>/shots</code> 스킬은 Claude Code와 Codex에서 동작해요.</p>
     </details>
   </section>
 </div>

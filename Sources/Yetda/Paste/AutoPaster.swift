@@ -1,16 +1,19 @@
 import AppKit
 import YetdaCore
 
-/// Remembers the most recently active paste target — a terminal, an agent
-/// desktop app, or an app the user added — and, after a capture, brings it
-/// to the front and presses its paste key so the image lands in the
-/// coding agent's prompt. Sending keystrokes needs Accessibility permission;
-/// without it the capture just stays on the clipboard. Lives for the app's
-/// lifetime, so its workspace observer is never removed.
+/// Snapshots the app in front when a capture starts and, after the capture,
+/// brings that same app back and presses its paste key. Sending keystrokes
+/// needs Accessibility permission; without it the capture stays on the
+/// clipboard.
 @MainActor
 final class AutoPaster {
+    struct Target {
+        fileprivate let app: NSRunningApplication
+        var bundleIdentifier: String? { app.bundleIdentifier }
+    }
+
     private enum Timing {
-        /// Polls for the terminal to come to the front, up to `focusAttempts` times.
+        /// Polls for the target app to come to the front, up to `focusAttempts` times.
         static let focusPoll: Duration = .milliseconds(50)
         static let focusAttempts = 20
         /// After it's frontmost, so the window has key focus, not just the app.
@@ -24,58 +27,38 @@ final class AutoPaster {
     /// A short status for the menu bar when a paste doesn't happen.
     var onStatus: ((String) -> Void)?
 
-    private var lastTerminal: NSRunningApplication?
     private var hasPrompted = false
-    private var activationObserver: NSObjectProtocol?
     /// The paste in progress. A new paste cancels it, so an older one never
     /// types into the terminal or puts its image back on the clipboard after
     /// a newer capture has taken over.
     private var pasteTask: Task<Void, Never>?
-    private let extraTerminals: () -> Set<String>
     private let pasteKeyByApp: () -> [String: PasteTarget.PasteKey]
 
-    /// The app the next capture is pasted into.
-    var nextTargetBundleID: String? {
-        guard let app = lastTerminal, !app.isTerminated else { return nil }
-        return app.bundleIdentifier
-    }
-
-    init(extraTerminals: @escaping () -> Set<String>, pasteKeyByApp: @escaping () -> [String: PasteTarget.PasteKey]) {
-        self.extraTerminals = extraTerminals
+    init(pasteKeyByApp: @escaping () -> [String: PasteTarget.PasteKey]) {
         self.pasteKeyByApp = pasteKeyByApp
-        let workspace = NSWorkspace.shared
-        lastTerminal = isTerminal(workspace.frontmostApplication)
-            ? workspace.frontmostApplication
-            : workspace.runningApplications.first { isTerminal($0) }
-        activationObserver = workspace.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            MainActor.assumeIsolated {
-                guard let self, self.isTerminal(app) else { return }
-                self.lastTerminal = app
-            }
-        }
     }
 
-    /// Re-checks the targets after the user adds or removes one: the
-    /// frontmost app if it just became one (it won't send another activation
-    /// notification until refocused), and the remembered one if it no longer is.
-    func noticeFrontmostApp() {
-        let workspace = NSWorkspace.shared
-        if isTerminal(workspace.frontmostApplication) {
-            lastTerminal = workspace.frontmostApplication
-        } else if let last = lastTerminal, !isTerminal(last) {
-            lastTerminal = workspace.runningApplications.first { isTerminal($0) }
-        }
+    /// The app in front right now. Call this before opening the capture UI so
+    /// its temporary focus changes cannot redirect the eventual paste.
+    func frontmostTarget() -> Target? {
+        guard let app = NSWorkspace.shared.frontmostApplication,
+              !app.isTerminated,
+              app.bundleIdentifier != Bundle.main.bundleIdentifier else { return nil }
+        return Target(app: app)
     }
 
-    /// Pastes the clipboard's image into the last terminal. With `text`, also
-    /// pastes it right after (as a normal ⌘V text paste), then calls
-    /// `restoreImage` to put the image back on the clipboard.
-    func paste(followedBy text: String? = nil, restoreImage: @escaping @MainActor () -> Void = {}) {
+    /// Pastes the clipboard's image into `target`. With `text`, also pastes it
+    /// right after (as a normal ⌘V text paste), then calls `restoreImage` to
+    /// put the image back on the clipboard.
+    func paste(
+        into target: Target?, followedBy text: String? = nil,
+        restoreImage: @escaping @MainActor () -> Void = {}
+    ) {
+        // A newer delivery owns the clipboard even if it cannot auto-paste.
+        // Never let an older task type later or restore its stale image.
+        pasteTask?.cancel()
+        pasteTask = nil
+
         // Prompt at most once per launch; after that, skip quietly (the menu
         // shows the missing permission) instead of nagging on every capture.
         let trusted = Permissions.hasAccessibility(prompt: !hasPrompted)
@@ -85,20 +68,20 @@ final class AutoPaster {
             onStatus?("📋 copied")
             return
         }
-        guard let terminal = lastTerminal, !terminal.isTerminated else {
-            NSLog("Yetda: auto-paste skipped, no terminal has been active yet.")
+        guard let target, !target.app.isTerminated else {
+            NSLog("Yetda: auto-paste skipped, the app used before capture is no longer available.")
             onStatus?("📋 copied")
             return
         }
-        let key = PasteTarget.pasteKey(bundleID: terminal.bundleIdentifier, perApp: pasteKeyByApp())
-        terminal.activate()
-        pasteTask?.cancel()
+        let app = target.app
+        let key = PasteTarget.pasteKey(bundleID: app.bundleIdentifier, perApp: pasteKeyByApp())
+        app.activate()
         pasteTask = Task {
-            // Only press keys once the terminal really is in front, so they
+            // Only press keys once the target app really is in front, so they
             // never land in whatever app happened to be there.
-            guard await waitUntilFrontmost(terminal) else {
+            guard await waitUntilFrontmost(app) else {
                 if !Task.isCancelled {
-                    NSLog("Yetda: the terminal didn't come to the front; capture left on the clipboard.")
+                    NSLog("Yetda: the target app didn't come to the front; capture left on the clipboard.")
                     onStatus?("📋 copied")
                 }
                 return
@@ -123,9 +106,5 @@ final class AutoPaster {
             try? await Task.sleep(for: Timing.focusPoll)
         }
         return false
-    }
-
-    private func isTerminal(_ app: NSRunningApplication?) -> Bool {
-        PasteTarget.isPasteTarget(bundleID: app?.bundleIdentifier, extra: extraTerminals())
     }
 }

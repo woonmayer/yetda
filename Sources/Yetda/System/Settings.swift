@@ -2,8 +2,9 @@ import Foundation
 import YetdaCore
 
 /// User preferences, stored in UserDefaults under the app's bundle ID.
-/// `extraTerminalBundleIDs` and `pasteKeyByApp` are edited from the menu
-/// ("Paste Into") or with `defaults write`.
+/// `extraTerminalBundleIDs` is the legacy storage name for apps shown in the
+/// per-app paste-key menu. It and `pasteKeyByApp` can also be edited with
+/// `defaults write`.
 enum Settings {
     private static var defaults: UserDefaults { .standard }
 

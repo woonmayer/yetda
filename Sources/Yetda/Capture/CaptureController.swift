@@ -37,6 +37,7 @@ final class CaptureController {
 
     func capture() {
         guard !isCapturing else { return } // one selection overlay at a time
+        let pasteTarget = autoPaster.frontmostTarget()
         if !Permissions.hasScreenRecording {
             // Capture anyway (the grant may only apply after a relaunch), but
             // make sure the user has been asked; the menu shows a warning too.
@@ -58,7 +59,7 @@ final class CaptureController {
             switch outcome {
             case .cancelled: return
             case .failed: onStatus?("⚠︎ capture failed")
-            case .captured: await finish(pending: pending, final: final, number: number)
+            case .captured: await finish(pending: pending, final: final, number: number, pasteTarget: pasteTarget)
             }
         }
     }
@@ -66,21 +67,25 @@ final class CaptureController {
     /// Re-delivers an earlier capture (Paste Recent). It was scanned when
     /// taken; scanning again also covers captures from before masking was on.
     func deliver(_ url: URL) {
+        let pasteTarget = autoPaster.frontmostTarget()
         Task {
             guard let text = await scan(url, keepOriginal: false) else { return }
-            copyAndPaste(url, text: text)
+            copyAndPaste(url, text: text, pasteTarget: pasteTarget)
         }
     }
 
     func pasteUnmasked() {
+        let pasteTarget = autoPaster.frontmostTarget()
         guard let png = unmasked else { return }
         Clipboard.setPNG(png)
-        if Settings.autoPaste { autoPaster.paste() }
+        if Settings.autoPaste { autoPaster.paste(into: pasteTarget) }
     }
 
     // MARK: - Steps
 
-    private func finish(pending: URL, final: URL, number: Int) async {
+    private func finish(
+        pending: URL, final: URL, number: Int, pasteTarget: AutoPaster.Target?
+    ) async {
         keepUnmasked(nil) // whatever happens, the previous original is stale now
         guard let text = await scan(pending, keepOriginal: true) else {
             discard(pending)
@@ -95,7 +100,7 @@ final class CaptureController {
             return
         }
         if number == captureCount {
-            copyAndPaste(final, text: text)
+            copyAndPaste(final, text: text, pasteTarget: pasteTarget)
         } else {
             NSLog("Yetda: a newer capture was taken meanwhile; saved this one without pasting.")
         }
@@ -121,7 +126,7 @@ final class CaptureController {
         return wantText ? ScreenshotText.promptBlock(scan.text) ?? "" : ""
     }
 
-    private func copyAndPaste(_ url: URL, text: String) {
+    private func copyAndPaste(_ url: URL, text: String, pasteTarget: AutoPaster.Target?) {
         guard let png = try? Data(contentsOf: url) else {
             NSLog("Yetda: could not read \(url.lastPathComponent) for the clipboard.")
             onStatus?("⚠︎ not copied")
@@ -129,7 +134,7 @@ final class CaptureController {
         }
         Clipboard.setPNG(png)
         guard Settings.autoPaste else { return }
-        autoPaster.paste(followedBy: text.isEmpty ? nil : text) { Clipboard.setPNG(png) }
+        autoPaster.paste(into: pasteTarget, followedBy: text.isEmpty ? nil : text) { Clipboard.setPNG(png) }
     }
 
     /// Creates the capture folder if needed. False (with a status) if it can't be.
