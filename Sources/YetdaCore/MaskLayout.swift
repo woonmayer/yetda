@@ -57,4 +57,24 @@ public enum MaskLayout {
             CGRect(x: firstX + CGFloat(i) * step, y: mask.midY - diameter / 2, width: diameter, height: diameter)
         }
     }
+
+    /// Rects on the same row that overlap, merged into their union, so one
+    /// secret covered twice is masked as one box. Boxes of neighboring
+    /// lines that only touch stay apart: their union would cover the
+    /// text between them.
+    public static func mergeOverlapping(_ rects: [CGRect]) -> [CGRect] {
+        func sameRowOverlap(_ a: CGRect, _ b: CGRect) -> Bool {
+            let x = a.intersection(b)
+            return !x.isNull && x.width > 0 && x.height >= 0.5 * min(a.height, b.height)
+        }
+        var merged: [CGRect] = []
+        for rect in rects {
+            var current = rect
+            while let i = merged.firstIndex(where: { sameRowOverlap($0, current) }) {
+                current = current.union(merged.remove(at: i))
+            }
+            merged.append(current)
+        }
+        return merged
+    }
 }

@@ -67,7 +67,15 @@
    "name": "秘密情報はどうやって隠すの？",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "macOSの端末内OCRでスクショの文字を読み取り、既知のキー形式（OpenAI、Anthropic、GitHub、AWS、Stripe、JWTなど）、password=…のような値、カード番号を見つけて、画像と貼り付けるテキストの両方で隠します。Apple Intelligenceが有効なMacでは、AppleのオンデバイスLLMがランダムに見える文字列もMacの中でもう一度判定します（クラウド呼び出しなし）。隠す途中で問題が起きたら、そもそも貼り付けません。隠しすぎたときはPaste Last Capture Without Hidingで元の画像を貼れます（元画像はメモリにだけ保持）。データは一切外に出ません。ただし安全網なので、送る前に一度確認してください。"
+    "text": "macOSの端末内OCRでスクショの文字を読み取り、既知のキー形式（OpenAI、Anthropic、GitHub、AWS、Stripe、JWTなど）、password=…のような値、ラベルの後のパスワード（日本語・中国語・韓国語にも対応）、カード番号を見つけて、画像と貼り付けるテキストの両方で隠します。Apple Intelligenceが有効なMacでは、AppleのオンデバイスLLMがランダムに見える文字列もMacの中でもう一度判定します（クラウド呼び出しなし）。隠す途中で問題が起きたら、そもそも貼り付けません。隠しすぎたときはPaste Last Capture Without Hidingで元の画像を貼れます（元画像はメモリにだけ保持）。データは一切外に出ません。ただし安全網なので、送る前に一度確認してください。"
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "最初のキャプチャに時間がかかったのはなぜ？",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yetdaのインストール後やmacOSのアップデート後の初回だけ、macOSがYetda用の端末内文字認識を準備します。最大1分ほどかかることがあります。Yetdaは起動するとすぐ準備を始めるので、たいていは最初のキャプチャ前に終わります。それより早くキャプチャした場合は、小さな通知で状況を伝え、隠す準備ができ次第貼り付けます。隠さないまま貼り付けることはありません。"
    }
   },
   {
@@ -259,7 +267,7 @@ footer .name { margin-right: auto; }
 
   <section class="install" id="install">
     <h2>インストール</h2>
-    <p>上のbrewを実行するか、dmgを開いてアプリケーションフォルダへ。初回に画面収録とアクセシビリティの許可を求めます。</p>
+    <p>上のbrewを実行するか、dmgを開いてアプリケーションフォルダへ。初回起動時に短いガイドが画面収録とアクセシビリティの許可を案内し、その間にYetdaがMacの中で秘密情報の隠し処理を準備します。</p>
     <details>
       <summary>ソースからビルドする</summary>
 <pre><span class="c"># ビルド</span>
@@ -277,7 +285,11 @@ open /Applications/Yetda.app</pre>
     <h2>よくある質問</h2>
     <details>
       <summary>秘密情報はどうやって隠すの？</summary>
-      <p>macOSの端末内OCRでスクショの文字を読み取り、既知のキー形式（OpenAI、Anthropic、GitHub、AWS、Stripe、JWTなど）、<code>password=…</code>のような値、カード番号を見つけて、画像と貼り付けるテキストの両方で隠します。Apple Intelligenceが有効なMacでは、AppleのオンデバイスLLMがランダムに見える文字列もMacの中でもう一度判定します（クラウド呼び出しなし）。隠す途中で問題が起きたら、そもそも貼り付けません。隠しすぎたときは<em>Paste Last Capture Without Hiding</em>で元の画像を貼れます（元画像はメモリにだけ保持）。データは一切外に出ません。ただし安全網なので、送る前に一度確認してください。</p>
+      <p>macOSの端末内OCRでスクショの文字を読み取り、既知のキー形式（OpenAI、Anthropic、GitHub、AWS、Stripe、JWTなど）、<code>password=…</code>のような値、ラベルの後のパスワード（日本語・中国語・韓国語にも対応）、カード番号を見つけて、画像と貼り付けるテキストの両方で隠します。Apple Intelligenceが有効なMacでは、AppleのオンデバイスLLMがランダムに見える文字列もMacの中でもう一度判定します（クラウド呼び出しなし）。隠す途中で問題が起きたら、そもそも貼り付けません。隠しすぎたときは<em>Paste Last Capture Without Hiding</em>で元の画像を貼れます（元画像はメモリにだけ保持）。データは一切外に出ません。ただし安全網なので、送る前に一度確認してください。</p>
+    </details>
+    <details>
+      <summary>最初のキャプチャに時間がかかったのはなぜ？</summary>
+      <p>Yetdaのインストール後やmacOSのアップデート後の初回だけ、macOSがYetda用の端末内文字認識を準備します。最大1分ほどかかることがあります。Yetdaは起動するとすぐ準備を始めるので、たいていは最初のキャプチャ前に終わります。それより早くキャプチャした場合は、小さな通知で状況を伝え、隠す準備ができ次第貼り付けます。隠さないまま貼り付けることはありません。</p>
     </details>
     <details>
       <summary>なぜアクセシビリティの許可が必要？</summary>

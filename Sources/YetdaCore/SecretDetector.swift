@@ -18,7 +18,10 @@ public enum SecretDetector {
         #"npm_[A-Za-z0-9]{36}"#,                                    // npm
         #"eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"#, // JWT
         #"-----BEGIN [A-Z ]*PRIVATE KEY-----"#,
-        #"(?i)\bbearer\s+([A-Za-z0-9._~+/=\-]{16,})"#,                // Authorization header
+        // Authorization header. The value runs to the next space, not just
+        // over token characters: OCR can misread one (`Inø.dBjf…`), and
+        // stopping there would leave the rest of the token showing.
+        #"(?i)\bbearer\s+([^\s"']{16,})"#,
         #"(?i)(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?|https?|ftp)://[^\s:/@]+:([^\s/@]+)@"#, // URL password
     ].map { try! NSRegularExpression(pattern: $0) }
 
@@ -42,14 +45,20 @@ public enum SecretDetector {
         pattern: #"(?i)(?:^|[_\-])(?:pass|pw)(?:$|[_\-])"#
     )
 
+    /// Password labels in Korean, Japanese and Chinese (simplified and
+    /// traditional). Words that merely start with one, like 암호화
+    /// (encryption) or 密码学 (cryptography), don't match because a
+    /// separator must follow the label.
+    private static let cjkPasswordLabel = "비밀번호|비번|암호|패스워드|パスワード|暗証番号|密码|密碼|口令"
+
     /// Labels and commands that say "the next thing is a password". Their
     /// values are often plain words, so no randomness test; placeholders
     /// (`${VAR}`, `<your-key>`) are still left alone. Every capture group
     /// that matched is the secret.
     private static let passwordContexts: [NSRegularExpression] = [
-        // 비밀번호: sunshine, 암호 = hunter22. ASCII values only, so UI text
-        // like "비밀번호: 8자 이상" or "암호화 방식" isn't hidden.
-        #"(?:비밀번호|비번|암호|패스워드)\s*[:=：]\s*([!-~]{4,})"#,
+        // 비밀번호: sunshine, パスワード：hunter2, 密码: hunter22. ASCII values
+        // only, so UI text like "비밀번호: 8자 이상" or "암호화 방식" isn't hidden.
+        #"(?:\#(cjkPasswordLabel))\s*[:=：]\s*([!-~]{4,})"#,
         // .netrc: `login bob password sunshine`
         #"(?i)\blogin\s+\S+\s+password\s+(\S+)"#,
         // mysql -psunshine (attached; a bare `-p` prompts instead). Case
@@ -57,8 +66,9 @@ public enum SecretDetector {
         #"\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump)\b[^\n]*?\s-p([^\s-]\S*)"#,
         // --password=hunter22, --password hunter22 (not --password-stdin)
         #"(?:^|\s)--password(?:=|\s+)([^\s-]\S*)"#,
-        // curl -u user:password, --user 'user:two words'
-        #"\b(?:curl|wget|xh|http|https)\b[^\n]*?\s(?:-u|--user)(?:\s+|=)(?:'[^':\n]+:([^'\n]+)'|"[^":\n]+:([^"\n]+)"|[^\s:'"]+:(\S+))"#,
+        // curl -u user:password, --user 'user:two words'. OCR sometimes
+        // drops the space after the command (`curl-u`).
+        #"\b(?:curl|wget|xh|http|https)(?:\b[^\n]*?\s)?(?:-u|--user)(?:\s+|=)(?:'[^':\n]+:([^'\n]+)'|"[^":\n]+:([^"\n]+)"|[^\s:'"]+:(\S+))"#,
         #"\bsshpass\s+-p\s*(\S+)"#,
         #"\bredis-cli\b[^\n]*?\s-a\s+(\S+)"#,
         #"\bdocker\s+login\b[^\n]*?\s-p\s+(\S+)"#,
@@ -68,7 +78,7 @@ public enum SecretDetector {
     /// `비번 sunshine123`. Prose uses the same shape ("password reset link"),
     /// so the value must contain something other than letters.
     private static let spacedPassword = try! NSRegularExpression(
-        pattern: #"(?i)(?:\b(?:password|passwd|passphrase|pwd)|비밀번호|비번|암호|패스워드)[ \t]+([!-~]{4,})"#
+        pattern: #"(?i)(?:\b(?:password|passwd|passphrase|pwd)|\#(cjkPasswordLabel))[ \t]+([!-~]{4,})"#
     )
 
     // `INTERNAL_SIGNING=Qm9vT3lY…`: an env-style assignment of a random value
@@ -90,8 +100,26 @@ public enum SecretDetector {
         return rawSecretRanges(in: text).map { range in
             let lower = original.index(original.startIndex, offsetBy: text.distance(from: text.startIndex, to: range.lowerBound))
             let upper = original.index(lower, offsetBy: text.distance(from: range.lowerBound, to: range.upperBound))
-            return lower..<upper
+            return lower..<extendOverMisreads(original, from: upper)
         }
+    }
+
+    private static let keyCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-+/=.")
+
+    /// OCR sometimes reads one character of a key as a non-ASCII symbol
+    /// (`…h0ØaE5gU`, `…Inø.dBjf…`), and the pattern stops there, which would
+    /// leave the rest of the key showing. If a secret ends right at such a
+    /// character, it carries on through it and the key characters after.
+    static func extendOverMisreads(_ text: String, from end: String.Index) -> String.Index {
+        var upper = end
+        while upper < text.endIndex, !text[upper].isASCII, !text[upper].isWhitespace {
+            var next = text.index(after: upper)
+            while next < text.endIndex, !text[next].isASCII, !text[next].isWhitespace { next = text.index(after: next) }
+            guard next < text.endIndex, keyCharacters.contains(text[next]) else { break }
+            while next < text.endIndex, keyCharacters.contains(text[next]) { next = text.index(after: next) }
+            upper = next
+        }
+        return upper
     }
 
     private static func rawSecretRanges(in text: String) -> [Range<String.Index>] {

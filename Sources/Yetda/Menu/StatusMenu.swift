@@ -53,6 +53,12 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         refreshBadge()
     }
 
+    /// The menu bar item's frame on screen, if it is shown.
+    var itemFrame: NSRect? {
+        guard let button = statusItem?.button, let window = button.window, window.isVisible else { return nil }
+        return window.convertToScreen(button.convert(button.bounds, to: nil))
+    }
+
     /// A status that stays next to the icon until cleared, such as "⏳ OCR"
     /// while text recognition gets ready. Flashes still show over it.
     var ongoing: String? {
@@ -146,6 +152,10 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         refreshPasteIntoMenu()
         doubleCommandItem.state = .init(Settings.doubleCommandCapture)
         redactItem.state = .init(Settings.redactSecrets)
+        if #available(macOS 14.4, *) {
+            redactItem.subtitle = Settings.redactSecrets && !TextRecognizer.isReady
+                ? "Preparing on this Mac… needed once after installing or updating macOS" : nil
+        }
         pasteTextItem.state = .init(Settings.pasteText)
         pasteTextItem.isEnabled = Settings.autoPaste
 

@@ -68,4 +68,19 @@ final class MaskLayoutTests: XCTestCase {
     func test_a_tiny_mask_still_gets_one_dot() {
         XCTAssertEqual(MaskLayout.dots(in: CGRect(x: 0, y: 0, width: 4, height: 20), lineHeight: 20).count, 1)
     }
+
+    func test_overlapping_rects_merge_into_one_box() {
+        let merged = MaskLayout.mergeOverlapping([
+            CGRect(x: 0, y: 0, width: 10, height: 5),
+            CGRect(x: 30, y: 0, width: 10, height: 5),
+            CGRect(x: 8, y: 1, width: 10, height: 5),
+        ])
+        XCTAssertEqual(merged, [CGRect(x: 30, y: 0, width: 10, height: 5), CGRect(x: 0, y: 0, width: 18, height: 6)])
+    }
+
+    func test_boxes_of_neighboring_lines_that_touch_stay_apart() {
+        let above = CGRect(x: 0, y: 10, width: 400, height: 10)
+        let below = CGRect(x: 0, y: 1, width: 100, height: 10) // overlaps by 1 pt
+        XCTAssertEqual(MaskLayout.mergeOverlapping([above, below]), [above, below])
+    }
 }

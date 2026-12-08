@@ -15,6 +15,9 @@ final class CaptureController {
     /// A short status for the menu bar, e.g. "🔒 2".
     var onStatus: ((String) -> Void)?
 
+    /// Shown when a capture waits for text recognition to be prepared.
+    let preparationNotice = MaskingPreparationNotice()
+
     private let store: CaptureStore
     private let service = CaptureService(run: runScreencapture)
     private let autoPaster: AutoPaster
@@ -22,6 +25,8 @@ final class CaptureController {
     /// Counts captures, so one that finishes after a newer one was taken
     /// (they queue behind a slow OCR) is saved but not pasted.
     private var captureCount = 0
+    /// Captures the person chose not to paste while they waited.
+    private var skipPaste = Set<Int>()
 
     /// The newest capture as taken, before secrets were masked. Memory only;
     /// dropped after `unmaskLifetime` or when the next capture is taken.
@@ -69,7 +74,9 @@ final class CaptureController {
     func deliver(_ url: URL) {
         let pasteTarget = autoPaster.frontmostTarget()
         Task {
-            guard let text = await scan(url, keepOriginal: false) else { return }
+            var skipped = false
+            guard let text = await scanShowingPreparation(url, keepOriginal: false, onDontPaste: { skipped = true }),
+                  !skipped else { return }
             copyAndPaste(url, text: text, pasteTarget: pasteTarget)
         }
     }
@@ -87,7 +94,10 @@ final class CaptureController {
         pending: URL, final: URL, number: Int, pasteTarget: AutoPaster.Target?
     ) async {
         keepUnmasked(nil) // whatever happens, the previous original is stale now
-        guard let text = await scan(pending, keepOriginal: true) else {
+        let text = await scanShowingPreparation(pending, keepOriginal: true) { [weak self] in
+            self?.skipPaste.insert(number)
+        }
+        guard let text else {
             discard(pending)
             return
         }
@@ -99,13 +109,36 @@ final class CaptureController {
             discard(pending)
             return
         }
-        if number == captureCount {
+        if skipPaste.remove(number) != nil {
+            onStatus?("✓ saved")
+        } else if number == captureCount {
             copyAndPaste(final, text: text, pasteTarget: pasteTarget)
         } else {
             NSLog("Yetda: a newer capture was taken meanwhile; saved this one without pasting.")
         }
         store.prune()
         onCapturesChanged?()
+    }
+
+    /// `scan`, showing the preparation notice if the scan has to wait for
+    /// text recognition to be prepared (after a second, so a quick
+    /// preparation never flashes it).
+    private func scanShowingPreparation(
+        _ url: URL, keepOriginal: Bool, onDontPaste: @escaping () -> Void
+    ) async -> String? {
+        let needsOCR = Settings.redactSecrets || (Settings.autoPaste && Settings.pasteText)
+        var noticeTask: Task<Void, Never>?
+        if needsOCR, !TextRecognizer.isReady {
+            noticeTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self?.preparationNotice.show(pastes: Settings.autoPaste, onDontPaste: onDontPaste)
+            }
+        }
+        let text = await scan(url, keepOriginal: keepOriginal)
+        noticeTask?.cancel()
+        preparationNotice.hide()
+        return text
     }
 
     /// Masks and reads `url` as the settings ask. Returns the text to paste
@@ -115,7 +148,7 @@ final class CaptureController {
         let redact = Settings.redactSecrets
         let wantText = Settings.autoPaste && Settings.pasteText
         guard redact || wantText else { return "" }
-        if TextRecognizer.isBusy { onStatus?("⏳ OCR") }
+        if TextRecognizer.isReady, TextRecognizer.isBusy { onStatus?("⏳ OCR") }
         let scan = await ScreenshotScanner.scan(url, redact: redact)
         if scan.maskingFailed {
             onStatus?("⚠︎ not pasted" + (scan.failure.map { " (\($0))" } ?? ""))

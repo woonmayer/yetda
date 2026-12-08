@@ -116,6 +116,10 @@ public enum ScreenshotRedaction {
                 continue
             }
 
+            // Only a head that could be the rest of a key: not a label like
+            // `sha256:` or a line's own `NAME=value`, which joined to the
+            // line above can look like one long key.
+            guard looksLikeKeyContinuation(next[head]) else { continue }
             let tailText = String(line[tail]), headText = String(next[head])
             let joined = tailText + headText
             let split = tailText.count

@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.prune()
 
         statusMenu.install()
+        captures.preparationNotice.anchor = { [weak self] in self?.statusMenu.itemFrame }
         let flash: (String) -> Void = { [weak self] status in self?.statusMenu.flash(status) }
         captures.onStatus = flash
         autoPaster.onStatus = flash
@@ -44,12 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if Settings.doubleCommandCapture { doubleCommand.start() }
         if Settings.redactSecrets || Settings.pasteText {
-            // Prepare OCR before the first capture. macOS 26 and later use the
-            // fast recognizer here to avoid the accurate model's ~20 s startup.
-            statusMenu.ongoing = "⏳ OCR"
-            TextRecognizer.warmUp { [weak self] in
-                Task { @MainActor in self?.statusMenu.ongoing = nil }
-            }
+            // Prepare OCR before the first capture, quietly: it only matters
+            // if a capture has to wait, and then the capture says so.
+            TextRecognizer.warmUp()
         }
 
         SkillInstaller.updateInstalledCopies()

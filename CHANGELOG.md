@@ -2,6 +2,30 @@
 
 ## Next
 
+- **The one-time OCR preparation no longer looks like a hang.** After
+  installing Yetda or updating macOS, macOS prepares its text recognition
+  for Yetda once, which takes up to a minute on macOS 27. Yetda starts it
+  at launch, and the first-run guide shows it getting ready while you
+  grant permissions. A capture taken before it's done shows a small notice
+  under the menu bar icon and pastes as soon as masking is ready, or
+  choose *Don't Paste*. It is never pasted unmasked. The menu shows the
+  same status under *Hide Secrets in Captures*.
+- **Korean, Japanese and Chinese on macOS 27.** Its automatic language
+  detection garbles CJK text next to Latin text (`비밀번호: sunshine`),
+  so password labels were missed. If your Mac's languages include one of
+  them, Yetda also reads the capture in that language and uses it for
+  lines with CJK text; keys are still matched in both readings.
+- Password labels in Japanese and Chinese: `パスワード`, `暗証番号`,
+  `密码`, `密碼`, `口令`.
+- A key with one misread character (`…h0ØaE5gU`, a `Bearer` token with
+  `ø`) is now hidden to its end instead of up to that character.
+- `curl-u user:pass` (OCR dropped the space) is caught.
+- Fixed over-masking where a placeholder line followed by an assignment
+  (`api_key=<your-key>`, `TOKEN=$GITHUB_TOKEN`, `sha256: …`) was taken for
+  one key wrapped across lines.
+- Homebrew: the cask uses `depends_on macos: :ventura` (the string form is
+  deprecated).
+
 ## 0.3.8
 
 - **Secret masking works again on macOS 26.** 0.3.6 switched OCR to the fast

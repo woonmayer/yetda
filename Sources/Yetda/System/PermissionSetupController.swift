@@ -46,6 +46,8 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
     private struct State: Equatable {
         let accessibility: Bool
         let screenRecording: Bool
+        /// Nil when secret masking is off: there is nothing to prepare.
+        var maskingReady: Bool?
 
         var isComplete: Bool { accessibility && screenRecording }
         func granted(_ kind: Kind) -> Bool {
@@ -59,7 +61,7 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
     private let onClose: @MainActor () -> Void
     private lazy var panel = makePanel()
     private var mode = Mode.overview
-    private var state = State(accessibility: false, screenRecording: false)
+    private var state = State(accessibility: false, screenRecording: false, maskingReady: nil)
     private var timer: Timer?
     private var completionTask: Task<Void, Never>?
 
@@ -208,10 +210,9 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
         header.alignment = .centerX
         header.spacing = 7
 
-        let rows = NSStackView(views: [
-            permissionRow(.accessibility),
-            permissionRow(.screenRecording),
-        ])
+        var rowViews = [permissionRow(.accessibility), permissionRow(.screenRecording)]
+        if let ready = state.maskingReady { rowViews.append(maskingRow(ready: ready)) }
+        let rows = NSStackView(views: rowViews)
         rows.orientation = .vertical
         rows.spacing = 10
         rows.distribution = .fillEqually
@@ -234,36 +235,11 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
             stack.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -18),
             rows.widthAnchor.constraint(equalTo: stack.widthAnchor),
         ])
-        setPanelSize(NSSize(width: 440, height: 350))
+        setPanelSize(NSSize(width: 440, height: state.maskingReady == nil ? 350 : 432))
     }
 
     private func permissionRow(_ kind: Kind) -> NSView {
         let granted = state.granted(kind)
-        let box = NSBox()
-        box.boxType = .custom
-        box.borderWidth = 0
-        box.cornerRadius = 12
-        box.fillColor = NSColor.controlBackgroundColor.withAlphaComponent(0.72)
-        box.translatesAutoresizingMaskIntoConstraints = false
-        box.heightAnchor.constraint(equalToConstant: 72).isActive = true
-
-        let symbol = NSImageView(image: NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil) ?? NSImage())
-        symbol.contentTintColor = .secondaryLabelColor
-        symbol.symbolConfiguration = .init(pointSize: 20, weight: .medium)
-        symbol.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            symbol.widthAnchor.constraint(equalToConstant: 28),
-            symbol.heightAnchor.constraint(equalToConstant: 28),
-        ])
-
-        let labels = NSStackView(views: [
-            text(kind.title, size: 13, weight: .semibold),
-            text(kind.detail, size: 11, color: .secondaryLabelColor),
-        ])
-        labels.orientation = .vertical
-        labels.alignment = .leading
-        labels.spacing = 3
-
         let action: NSView
         if granted {
             let done = text("✓  Done", size: 12, weight: .medium, color: .systemGreen)
@@ -278,6 +254,63 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
             button.setAccessibilityLabel("Allow \(kind.title)")
             action = button
         }
+        return row(symbol: kind.symbol, title: kind.title, detail: kind.detail, action: action)
+    }
+
+    /// Not a permission: shows that masking gets ready by itself while the
+    /// person grants the two above (30 to 60 seconds on a first install
+    /// with macOS 27), so a first capture rarely has to wait.
+    private func maskingRow(ready: Bool) -> NSView {
+        let status: NSView
+        if ready {
+            let done = text("✓  Ready", size: 12, weight: .medium, color: .systemGreen)
+            done.setAccessibilityLabel("Secret masking ready")
+            status = done
+        } else {
+            let spinner = NSProgressIndicator()
+            spinner.style = .spinning
+            spinner.controlSize = .small
+            spinner.startAnimation(nil)
+            let label = text("Preparing", size: 12, color: .secondaryLabelColor)
+            let stack = NSStackView(views: [spinner, label])
+            stack.spacing = 6
+            stack.setAccessibilityElement(true)
+            stack.setAccessibilityLabel("Preparing secret masking")
+            status = stack
+        }
+        return row(
+            symbol: "eye.slash",
+            title: "Secret Masking",
+            detail: ready ? "Hides keys and passwords before you paste." : "Getting ready on this Mac. Nothing to do.",
+            action: status
+        )
+    }
+
+    private func row(symbol name: String, title: String, detail: String, action: NSView) -> NSView {
+        let box = NSBox()
+        box.boxType = .custom
+        box.borderWidth = 0
+        box.cornerRadius = 12
+        box.fillColor = NSColor.controlBackgroundColor.withAlphaComponent(0.72)
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.heightAnchor.constraint(equalToConstant: 72).isActive = true
+
+        let symbol = NSImageView(image: NSImage(systemSymbolName: name, accessibilityDescription: nil) ?? NSImage())
+        symbol.contentTintColor = .secondaryLabelColor
+        symbol.symbolConfiguration = .init(pointSize: 20, weight: .medium)
+        symbol.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            symbol.widthAnchor.constraint(equalToConstant: 28),
+            symbol.heightAnchor.constraint(equalToConstant: 28),
+        ])
+
+        let labels = NSStackView(views: [
+            text(title, size: 13, weight: .semibold),
+            text(detail, size: 11, color: .secondaryLabelColor),
+        ])
+        labels.orientation = .vertical
+        labels.alignment = .leading
+        labels.spacing = 3
 
         let row = NSStackView(views: [symbol, labels, NSView(), action])
         row.orientation = .horizontal
@@ -371,7 +404,8 @@ final class PermissionSetupController: NSObject, NSWindowDelegate {
     private func currentState() -> State {
         State(
             accessibility: Permissions.hasAccessibility(),
-            screenRecording: Permissions.hasScreenRecording
+            screenRecording: Permissions.hasScreenRecording,
+            maskingReady: Settings.redactSecrets ? TextRecognizer.isReady : nil
         )
     }
 

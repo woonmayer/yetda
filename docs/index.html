@@ -67,7 +67,15 @@
    "name": "How does secret hiding work?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "Yetda reads the capture's text with macOS's on-device OCR, matches known key formats (OpenAI, Anthropic, GitHub, AWS, Stripe, JWT and more), password=… assignments and card numbers, and covers them with a solid mask in the image and in the pasted text. On Macs with Apple Intelligence, Apple's on-device LLM also judges random-looking strings, locally, with no cloud call. If anything goes wrong while masking, Yetda doesn't paste the capture at all. Masked too much? Paste Last Capture Without Hiding pastes the original, which is kept in memory only. Nothing is sent anywhere. It's a safety net, so still glance at what you share."
+    "text": "Yetda reads the capture's text with macOS's on-device OCR, matches known key formats (OpenAI, Anthropic, GitHub, AWS, Stripe, JWT and more), password=… assignments, passwords after a label (also in Korean, Japanese and Chinese) and card numbers, and covers them with a solid mask in the image and in the pasted text. On Macs with Apple Intelligence, Apple's on-device LLM also judges random-looking strings, locally, with no cloud call. If anything goes wrong while masking, Yetda doesn't paste the capture at all. Masked too much? Paste Last Capture Without Hiding pastes the original, which is kept in memory only. Nothing is sent anywhere. It's a safety net, so still glance at what you share."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "Why did my first capture take a while?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "The first time after installing Yetda or updating macOS, macOS prepares its on-device text recognition for Yetda, which can take up to a minute. Yetda starts this at launch, so it is usually done before your first capture. If a capture comes sooner, a small notice says what is happening and the capture pastes as soon as masking is ready. It is never pasted unmasked."
    }
   },
   {
@@ -259,7 +267,7 @@ footer .name { margin-right: auto; }
 
   <section class="install" id="install">
     <h2>Install</h2>
-    <p>Run the brew line above, or open the dmg and drag Yetda to Applications. On first use macOS asks for Screen Recording and Accessibility.</p>
+    <p>Run the brew line above, or open the dmg and drag Yetda to Applications. On first launch a short guide helps you grant Screen Recording and Accessibility, while Yetda gets secret masking ready on your Mac.</p>
     <details>
       <summary>Build from source instead</summary>
 <pre><span class="c"># build</span>
@@ -277,7 +285,11 @@ open /Applications/Yetda.app</pre>
     <h2>Questions</h2>
     <details>
       <summary>How does secret hiding work?</summary>
-      <p>Yetda reads the capture's text with macOS's on-device OCR, matches known key formats (OpenAI, Anthropic, GitHub, AWS, Stripe, JWT and more), <code>password=…</code> assignments and card numbers, and covers them with a solid mask in the image and in the pasted text. On Macs with Apple Intelligence, Apple's on-device LLM also judges random-looking strings, locally, with no cloud call. If anything goes wrong while masking, Yetda doesn't paste the capture at all. Masked too much? <em>Paste Last Capture Without Hiding</em> pastes the original, which is kept in memory only. Nothing is sent anywhere. It's a safety net, so still glance at what you share.</p>
+      <p>Yetda reads the capture's text with macOS's on-device OCR, matches known key formats (OpenAI, Anthropic, GitHub, AWS, Stripe, JWT and more), <code>password=…</code> assignments, passwords after a label (also in Korean, Japanese and Chinese) and card numbers, and covers them with a solid mask in the image and in the pasted text. On Macs with Apple Intelligence, Apple's on-device LLM also judges random-looking strings, locally, with no cloud call. If anything goes wrong while masking, Yetda doesn't paste the capture at all. Masked too much? <em>Paste Last Capture Without Hiding</em> pastes the original, which is kept in memory only. Nothing is sent anywhere. It's a safety net, so still glance at what you share.</p>
+    </details>
+    <details>
+      <summary>Why did my first capture take a while?</summary>
+      <p>The first time after installing Yetda or updating macOS, macOS prepares its on-device text recognition for Yetda, which can take up to a minute. Yetda starts this at launch, so it is usually done before your first capture. If a capture comes sooner, a small notice says what is happening and the capture pastes as soon as masking is ready. It is never pasted unmasked.</p>
     </details>
     <details>
       <summary>Why does it need Accessibility permission?</summary>

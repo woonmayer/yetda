@@ -50,6 +50,20 @@ final class PasswordRuleTests: XCTestCase {
         XCTAssertEqual(secrets("암호학적으로 안전한 난수"), [])
     }
 
+    func test_japanese_and_chinese_password_labels() {
+        XCTAssertEqual(secrets("パスワード：hunter2"), ["hunter2"])
+        XCTAssertEqual(secrets("暗証番号: 4321abcd"), ["4321abcd"])
+        XCTAssertEqual(secrets("密码: sunshine"), ["sunshine"])
+        XCTAssertEqual(secrets("密碼：sunshine"), ["sunshine"])
+        XCTAssertEqual(secrets("口令 hunter22"), ["hunter22"])
+    }
+
+    func test_japanese_and_chinese_ui_text_is_left_alone() {
+        XCTAssertEqual(secrets("パスワードを忘れた場合"), [])
+        XCTAssertEqual(secrets("密码学: RSA"), [])
+        XCTAssertEqual(secrets("密码: 至少8位"), [])
+    }
+
     // MARK: - Label, then a space
 
     func test_password_followed_by_a_value_without_separator() {
@@ -82,6 +96,7 @@ final class PasswordRuleTests: XCTestCase {
     func test_curl_user_colon_password() {
         XCTAssertEqual(secrets("curl -u admin:sunshine https://api.example.com"), ["sunshine"])
         XCTAssertEqual(secrets("curl --user 'bob:two words' https://x.dev"), ["two words"])
+        XCTAssertEqual(secrets("curl-u admin:sunshine https://api.example.com"), ["sunshine"]) // OCR lost the space
         XCTAssertEqual(secrets("git push -u origin main:main"), [])
     }
 
@@ -96,6 +111,22 @@ final class PasswordRuleTests: XCTestCase {
         XCTAssertEqual(secrets("OLDPWD=~/Downloads"), [])
         XCTAssertEqual(secrets("$ pwd /Users/woon/Projects"), [])
         XCTAssertEqual(secrets("MYSQL_PWD=rootroot"), ["rootroot"])
+    }
+
+    // MARK: - OCR misreads
+
+    func test_bearer_token_with_a_misread_character_is_hidden_whole() {
+        let line = "Authorization: Bearer eyJhbGci0iJIUzI1NiJ9.eyJzdWIi0iIxMjM0Inø.dBjftJeZ4CVPmB92K27uhbUJU1p1r"
+        XCTAssertEqual(secrets(line), ["eyJhbGci0iJIUzI1NiJ9.eyJzdWIi0iIxMjM0Inø.dBjftJeZ4CVPmB92K27uhbUJU1p1r"])
+        XCTAssertEqual(secrets("Uses bearer tokens for auth"), [])
+    }
+
+    func test_key_with_a_misread_character_is_hidden_to_its_end() {
+        let line = "API ₽|: sk-proj-Xk29fLq8ZpWmT4vR7nB1cY6hJ3dSØaE5gU"
+        XCTAssertEqual(secrets(line), ["sk-proj-Xk29fLq8ZpWmT4vR7nB1cY6hJ3dSØaE5gU"])
+        // A Korean particle after a key isn't a misread: nothing after it to take.
+        XCTAssertEqual(secrets("ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8를 넣으세요"),
+                       ["ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"])
     }
 
     // MARK: - Placeholders

@@ -53,7 +53,25 @@ enum ScreenshotScanner {
             }
             rects += located
         }
-        let text = plans.map(\.redactedText).joined(separator: "\n")
+        // A CJK line was re-read in the person's language; the automatic
+        // reading of the same place reads Latin keys more exactly. Its text
+        // can't be redacted piece by piece, so the whole line goes.
+        var redactedTexts = plans.map(\.redactedText)
+        for (i, line) in lines.enumerated() {
+            for reading in line.also {
+                let ranges = SecretDetector.secretRanges(in: reading.text)
+                guard !ranges.isEmpty else { continue }
+                redactedTexts[i] = "[REDACTED]"
+                guard let located = locate(ranges, in: reading) else {
+                    NSLog("Yetda: found a secret but couldn't locate it in the image; not sharing the capture.")
+                    return Result(maskingFailed: true, failure: "locate")
+                }
+                rects += located
+            }
+        }
+        let text = redactedTexts.joined(separator: "\n")
+        // Both readings of a re-read line can cover the same secret.
+        rects = MaskLayout.mergeOverlapping(rects)
         guard !rects.isEmpty else { return Result(text: text) }
 
         let original: Data?

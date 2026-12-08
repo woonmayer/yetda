@@ -67,7 +67,15 @@
    "name": "비밀 정보는 어떻게 가리나요?",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "macOS 기기 안 OCR로 캡처의 글자를 읽고, 알려진 키 형식(OpenAI, Anthropic, GitHub, AWS, Stripe, JWT 등), password=… 같은 값, 카드번호를 찾아 이미지와 붙는 글자 양쪽에서 가려요. Apple Intelligence가 켜진 Mac에서는 Apple의 온디바이스 LLM이 무작위처럼 보이는 문자열도 맥 안에서 한 번 더 판단해요(클라우드 호출 없음). 가리는 도중 문제가 생기면 아예 붙여넣지 않아요. 너무 많이 가렸다면 Paste Last Capture Without Hiding으로 원본을 붙일 수 있어요(원본은 메모리에만 보관). 어떤 데이터도 밖으로 나가지 않아요. 다만 안전망이니, 보내기 전에 한 번 훑어봐 주세요."
+    "text": "macOS 기기 안 OCR로 캡처의 글자를 읽고, 알려진 키 형식(OpenAI, Anthropic, GitHub, AWS, Stripe, JWT 등), password=… 같은 값, 이름표 뒤의 비밀번호(한국어·일본어·중국어 포함), 카드번호를 찾아 이미지와 붙는 글자 양쪽에서 가려요. Apple Intelligence가 켜진 Mac에서는 Apple의 온디바이스 LLM이 무작위처럼 보이는 문자열도 맥 안에서 한 번 더 판단해요(클라우드 호출 없음). 가리는 도중 문제가 생기면 아예 붙여넣지 않아요. 너무 많이 가렸다면 Paste Last Capture Without Hiding으로 원본을 붙일 수 있어요(원본은 메모리에만 보관). 어떤 데이터도 밖으로 나가지 않아요. 다만 안전망이니, 보내기 전에 한 번 훑어봐 주세요."
+   }
+  },
+  {
+   "@type": "Question",
+   "name": "첫 캡처가 왜 오래 걸렸나요?",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "Yetda를 설치하거나 macOS를 업데이트한 뒤 처음 한 번은 macOS가 Yetda용 기기 안 글자 인식을 준비해요. 최대 1분 정도 걸릴 수 있어요. Yetda는 켜지자마자 이 준비를 시작해서 보통은 첫 캡처 전에 끝나요. 그 전에 캡처하면 작은 안내가 지금 무슨 일인지 알려주고, 가리기가 준비되는 대로 붙여넣어요. 가리지 않은 채로 붙여넣는 일은 없어요."
    }
   },
   {
@@ -259,7 +267,7 @@ footer .name { margin-right: auto; }
 
   <section class="install" id="install">
     <h2>설치</h2>
-    <p>위 brew 한 줄을 실행하거나, dmg를 열어 응용 프로그램 폴더로 옮기세요. 처음 쓸 때 화면 기록·손쉬운 사용 권한을 물어봐요.</p>
+    <p>위 brew 한 줄을 실행하거나, dmg를 열어 응용 프로그램 폴더로 옮기세요. 처음 켜면 짧은 안내가 화면 기록·손쉬운 사용 권한을 켜도록 도와주고, 그동안 Yetda가 맥 안에서 비밀값 가리기를 준비해요.</p>
     <details>
       <summary>소스에서 직접 빌드하기</summary>
 <pre><span class="c"># 빌드</span>
@@ -277,7 +285,11 @@ open /Applications/Yetda.app</pre>
     <h2>자주 묻는 질문</h2>
     <details>
       <summary>비밀 정보는 어떻게 가리나요?</summary>
-      <p>macOS 기기 안 OCR로 캡처의 글자를 읽고, 알려진 키 형식(OpenAI, Anthropic, GitHub, AWS, Stripe, JWT 등), <code>password=…</code> 같은 값, 카드번호를 찾아 이미지와 붙는 글자 양쪽에서 가려요. Apple Intelligence가 켜진 Mac에서는 Apple의 온디바이스 LLM이 무작위처럼 보이는 문자열도 맥 안에서 한 번 더 판단해요(클라우드 호출 없음). 가리는 도중 문제가 생기면 아예 붙여넣지 않아요. 너무 많이 가렸다면 <em>Paste Last Capture Without Hiding</em>으로 원본을 붙일 수 있어요(원본은 메모리에만 보관). 어떤 데이터도 밖으로 나가지 않아요. 다만 안전망이니, 보내기 전에 한 번 훑어봐 주세요.</p>
+      <p>macOS 기기 안 OCR로 캡처의 글자를 읽고, 알려진 키 형식(OpenAI, Anthropic, GitHub, AWS, Stripe, JWT 등), <code>password=…</code> 같은 값, 이름표 뒤의 비밀번호(한국어·일본어·중국어 포함), 카드번호를 찾아 이미지와 붙는 글자 양쪽에서 가려요. Apple Intelligence가 켜진 Mac에서는 Apple의 온디바이스 LLM이 무작위처럼 보이는 문자열도 맥 안에서 한 번 더 판단해요(클라우드 호출 없음). 가리는 도중 문제가 생기면 아예 붙여넣지 않아요. 너무 많이 가렸다면 <em>Paste Last Capture Without Hiding</em>으로 원본을 붙일 수 있어요(원본은 메모리에만 보관). 어떤 데이터도 밖으로 나가지 않아요. 다만 안전망이니, 보내기 전에 한 번 훑어봐 주세요.</p>
+    </details>
+    <details>
+      <summary>첫 캡처가 왜 오래 걸렸나요?</summary>
+      <p>Yetda를 설치하거나 macOS를 업데이트한 뒤 처음 한 번은 macOS가 Yetda용 기기 안 글자 인식을 준비해요. 최대 1분 정도 걸릴 수 있어요. Yetda는 켜지자마자 이 준비를 시작해서 보통은 첫 캡처 전에 끝나요. 그 전에 캡처하면 작은 안내가 지금 무슨 일인지 알려주고, 가리기가 준비되는 대로 붙여넣어요. 가리지 않은 채로 붙여넣는 일은 없어요.</p>
     </details>
     <details>
       <summary>손쉬운 사용 권한은 왜 필요한가요?</summary>

@@ -122,6 +122,15 @@ final class ScreenshotRedactionTests: XCTestCase {
         ])
     }
 
+    func test_assignment_after_a_placeholder_is_not_joined_into_a_key() {
+        let lines = [
+            "api_key=<your-key>",
+            "TOKEN=$GITHUB_TOKEN",
+            "sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+        ]
+        XCTAssertEqual(hidden(lines), [[], [], []])
+    }
+
     func test_wrapped_base64_tail_with_padding_is_still_hidden() {
         let lines = ["TOKEN=Zx9Qw8Er7Ty6Ui5Op4As3Df", "Gh2Jk1Lz0Xc9Vb8Nm7Q=="]
         XCTAssertEqual(hidden(lines)[1], ["Gh2Jk1Lz0Xc9Vb8Nm7Q=="])

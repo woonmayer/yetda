@@ -38,20 +38,28 @@ struct LineReading: @unchecked Sendable { // VNRecognizedText is immutable once 
 struct RecognizedLine: Sendable {
     let best: LineReading
     let alternatives: [LineReading]
+    /// For a CJK line re-read in the person's language: how the automatic
+    /// pass read the same place. That pass reads Latin keys more exactly,
+    /// so secrets found in either reading are masked.
+    var also: [LineReading] = []
 }
 
 /// On-device text recognition (Vision).
 enum TextRecognizer {
-    /// Loads the OCR model in the background; the first recognition otherwise
-    /// takes a few seconds (on macOS 27, compiling the model can take around
-    /// 20 seconds after an OS update).
-    static func warmUp(done: @escaping @Sendable () -> Void = {}) {
+    /// Whether recognition has run once in this launch. Until then, a
+    /// capture may wait for macOS to prepare the model: a few seconds
+    /// normally, 30 to 60 seconds the first time after installing Yetda or
+    /// updating macOS (it compiles the model for this app and caches it).
+    static var isReady: Bool { ready.withLock { $0 } }
+
+    /// Prepares the OCR model in the background so the first capture
+    /// doesn't wait for it.
+    static func warmUp() {
         DispatchQueue.global(qos: .utility).async {
             let started = ContinuousClock.now
             defer {
                 let elapsed = started.duration(to: .now)
                 log.notice("text recognition warmed up in \(String(describing: elapsed), privacy: .public)")
-                done()
             }
             guard let context = CGContext(
                 data: nil, width: 64, height: 32, bitsPerComponent: 8, bytesPerRow: 0,
@@ -90,22 +98,80 @@ enum TextRecognizer {
                 } else if round > 1 {
                     log.notice("text recognition worked with \(attempt.name, privacy: .public) in round \(round)")
                 }
-                return (request.results ?? [])
-                    .sorted(by: readingOrder)
-                    .compactMap { observation in
-                        let readings = observation.topCandidates(3).map { LineReading(text: $0.string, recognized: $0) }
-                        guard let best = readings.first else { return nil }
-                        return RecognizedLine(best: best, alternatives: Array(readings.dropFirst()))
-                    }
+                let lines = merge(request.results ?? [], cjk: readCJK(image))
+                markReady()
+                return lines
             }
             if round == 1 { Thread.sleep(forTimeInterval: 0.5) }
         }
+        markReady() // failed for good: captures fail closed now rather than wait
         return nil
     }
 
     /// Whether a recognition (or the warm-up) is running, so a new capture
     /// will wait for it.
     static var isBusy: Bool { busy.withLock { $0 } }
+
+    private static let ready = OSAllocatedUnfairLock(initialState: false)
+
+    private static func markReady() { ready.withLock { $0 = true } }
+
+    /// The person's CJK languages plus English, or empty (no second pass).
+    private static let cjkLanguages = OCRLanguages.cjkPass(preferred: Locale.preferredLanguages)
+
+    /// The second pass, in the person's CJK languages: only its lines with
+    /// CJK text are used. Nil if not needed or it failed.
+    private static func readCJK(_ image: CGImage) -> [VNRecognizedTextObservation]? {
+        guard !cjkLanguages.isEmpty else { return nil }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = cjkLanguages
+        do {
+            try VNImageRequestHandler(cgImage: image).perform([request])
+        } catch {
+            log.error("CJK text recognition failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+        return (request.results ?? []).filter {
+            OCRLanguages.containsCJK($0.topCandidates(1).first?.string ?? "")
+        }
+    }
+
+    /// The automatic pass's lines, with each CJK line from the second pass
+    /// taking the place of the automatic lines it covers (kept in `also`).
+    private static func merge(
+        _ automatic: [VNRecognizedTextObservation], cjk: [VNRecognizedTextObservation]?
+    ) -> [RecognizedLine] {
+        var replaced: [Int: [LineReading]] = [:] // cjk index → automatic readings
+        var covered = Set<Int>()
+        for (c, cjkLine) in (cjk ?? []).enumerated() {
+            for (a, autoLine) in automatic.enumerated() where !covered.contains(a) && sameLine(autoLine, cjkLine) {
+                covered.insert(a)
+                if let reading = reading(autoLine) { replaced[c, default: []].append(reading) }
+            }
+        }
+        let observations = automatic.enumerated().filter { !covered.contains($0.offset) }.map { ($0.element, -1) }
+            + (cjk ?? []).enumerated().map { ($0.element, $0.offset) }
+        return observations
+            .sorted { readingOrder($0.0, $1.0) }
+            .compactMap { observation, c in
+                let readings = observation.topCandidates(3).map { LineReading(text: $0.string, recognized: $0) }
+                guard let best = readings.first else { return nil }
+                return RecognizedLine(best: best, alternatives: Array(readings.dropFirst()), also: replaced[c] ?? [])
+            }
+    }
+
+    private static func reading(_ observation: VNRecognizedTextObservation) -> LineReading? {
+        observation.topCandidates(1).first.map { LineReading(text: $0.string, recognized: $0) }
+    }
+
+    /// Mostly the same row, and overlapping horizontally.
+    private static func sameLine(_ a: VNRecognizedTextObservation, _ b: VNRecognizedTextObservation) -> Bool {
+        let x = a.boundingBox.intersection(b.boundingBox)
+        guard !x.isNull, x.width > 0 else { return false }
+        return x.height >= 0.5 * min(a.boundingBox.height, b.boundingBox.height)
+    }
 
     private static let gate = NSLock()
     private static let busy = OSAllocatedUnfairLock(initialState: false)
