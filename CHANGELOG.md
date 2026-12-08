@@ -2,6 +2,8 @@
 
 ## Next
 
+## 0.3.8
+
 - **Secret masking works again on macOS 26.** 0.3.6 switched OCR to the fast
   recognizer, which breaks keys apart (`sk-p ro j-…`, `=` read as `-`), so
   most keys slipped through unmasked. Yetda reads with the accurate
