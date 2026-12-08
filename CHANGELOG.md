@@ -2,6 +2,11 @@
 
 ## Next
 
+- A new first-run permission guide shows Screen Recording and Accessibility
+  with live status. **Allow** opens the right System Settings pane and keeps
+  a Yetda card below it that you drag into the list, with the + button as a
+  fallback. The guide closes itself once both are on, and the menu's
+  *Grant …* items open it too.
 - Auto-paste now returns every capture to the app that was in front when the
   capture started, instead of the most recently used app from a fixed target
   list. Per-app ⌃V/⌘V overrides still apply, and Orca now defaults to ⌘V.

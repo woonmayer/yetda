@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let autoPaster = AutoPaster(pasteKeyByApp: { Settings.pasteKeyByApp })
     private lazy var captures = CaptureController(store: store, autoPaster: autoPaster)
     private lazy var statusMenu = StatusMenu(store: store, handlers: menuHandlers)
+    private lazy var permissionSetup = PermissionSetupController { SkillInstaller.offerOnce() }
     private lazy var doubleCommand = DoubleCommandMonitor { [weak self] in self?.captures.capture() }
     private lazy var folderMonitor = CaptureFolderMonitor(url: store.folderURL) { [weak self] in
         self?.statusMenu.refreshBadge()
@@ -52,8 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         SkillInstaller.updateInstalledCopies()
-        // After launch finishes, so the question doesn't hold up the menu bar item.
-        Task { SkillInstaller.offerOnce() }
+        // Do not stack the skill question on top of the first-run permission guide.
+        if !permissionSetup.showIfNeeded() { Task { SkillInstaller.offerOnce() } }
     }
 
     private var menuHandlers: StatusMenu.Handlers {
@@ -65,7 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             nextPasteTarget: { [weak self] in self?.autoPaster.frontmostTarget()?.bundleIdentifier },
             doubleCommandChanged: { [weak self] enabled in
                 if enabled { self?.doubleCommand.start() } else { self?.doubleCommand.stop() }
-            }
+            },
+            grantScreenRecording: { [weak self] in self?.permissionSetup.show(focusing: .screenRecording) },
+            grantAccessibility: { [weak self] in self?.permissionSetup.show(focusing: .accessibility) }
         )
     }
 

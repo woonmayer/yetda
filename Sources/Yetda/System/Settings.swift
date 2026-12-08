@@ -66,6 +66,12 @@ enum Settings {
         set { defaults.set(newValue, forKey: "skillOfferShown") }
     }
 
+    /// Whether the first-run permission guide has already been offered.
+    static var permissionSetupShown: Bool {
+        get { bool("permissionSetupShown", default: false) }
+        set { defaults.set(newValue, forKey: "permissionSetupShown") }
+    }
+
     /// Digest of the skill file Yetda last wrote, by path, to tell its own
     /// copies (safe to update or remove) from ones the user edited.
     static var skillDigests: [String: String] {

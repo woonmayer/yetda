@@ -14,6 +14,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         /// Bundle ID of the app the next capture is pasted into.
         var nextPasteTarget: @MainActor () -> String?
         var doubleCommandChanged: @MainActor (Bool) -> Void
+        var grantScreenRecording: @MainActor () -> Void
+        var grantAccessibility: @MainActor () -> Void
     }
 
     private static let flashDuration: Duration = .seconds(3)
@@ -282,8 +284,8 @@ final class StatusMenu: NSObject, NSMenuDelegate {
         if let url = components?.url { NSWorkspace.shared.open(url) }
     }
 
-    @objc private func openScreenRecordingSettings() { Permissions.openScreenRecordingSettings() }
-    @objc private func openAccessibilitySettings() { Permissions.openAccessibilitySettings() }
+    @objc private func openScreenRecordingSettings() { handlers.grantScreenRecording() }
+    @objc private func openAccessibilitySettings() { handlers.grantAccessibility() }
     @objc private func toggleRedact() { Settings.redactSecrets.toggle() }
     @objc private func togglePasteText() { Settings.pasteText.toggle() }
 
