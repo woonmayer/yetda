@@ -110,6 +110,23 @@ final class ScreenshotRedactionTests: XCTestCase {
         }
     }
 
+    func test_next_assignment_in_an_env_file_is_not_a_wrapped_key() {
+        // Each line hides only its own value, not the next line's name too.
+        let lines = [
+            "GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8",
+            "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+            "DB_PASS=letmein2024",
+        ]
+        XCTAssertEqual(hidden(lines), [
+            ["ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"], ["AKIAIOSFODNN7EXAMPLE"], ["letmein2024"],
+        ])
+    }
+
+    func test_wrapped_base64_tail_with_padding_is_still_hidden() {
+        let lines = ["TOKEN=Zx9Qw8Er7Ty6Ui5Op4As3Df", "Gh2Jk1Lz0Xc9Vb8Nm7Q=="]
+        XCTAssertEqual(hidden(lines)[1], ["Gh2Jk1Lz0Xc9Vb8Nm7Q=="])
+    }
+
     // MARK: - Readings and model verdicts
 
     func test_runner_up_reading_is_used_when_the_best_one_garbled_the_key() {

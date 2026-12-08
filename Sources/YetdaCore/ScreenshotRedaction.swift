@@ -134,10 +134,20 @@ public enum ScreenshotRedaction {
     /// without digits (under 6 characters) are let through rather than
     /// hiding words like "Done".
     static func looksLikeKeyContinuation(_ token: Substring) -> Bool {
-        guard token.count >= 3, token.allSatisfy(tokenCharacters.contains) else { return false }
+        guard token.count >= 3, token.allSatisfy(tokenCharacters.contains),
+              !startsAnAssignment(token) else { return false }
         if token.contains(where: \.isNumber) { return true }
         return token.count >= 6 && token.contains(where: \.isUppercase) && token.contains(where: \.isLowercase)
             && !token.contains(".")
+    }
+
+    /// `AWS_ACCESS_KEY_ID=AKIA…`: the next line of an env file, not the tail
+    /// of a key. Base64 only has `=` as padding at the very end.
+    private static func startsAnAssignment(_ token: Substring) -> Bool {
+        guard let equals = token.firstIndex(of: "="), equals > token.startIndex else { return false }
+        let name = token[..<equals], value = token[token.index(after: equals)...]
+        return !value.isEmpty && !value.allSatisfy { $0 == "=" }
+            && name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
     // MARK: - Helpers

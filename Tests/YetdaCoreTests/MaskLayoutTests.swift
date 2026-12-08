@@ -9,9 +9,26 @@ final class MaskLayoutTests: XCTestCase {
         let line = CGRect(x: 0, y: 8, width: 300, height: 24)
         let rect = MaskLayout.secretRect(word: word, line: line, wordLength: 10, secretStart: 4, secretEnd: 10)
         XCTAssertEqual(rect.minX, 37.5, accuracy: 0.001) // a quarter char of slack before
-        XCTAssertEqual(rect.maxX, 100, accuracy: 0.001)  // clamped to the word
+        // Runs to the end of the word, so it goes half a character past the
+        // box: Vision's word boxes can stop short and leave the tail showing.
+        XCTAssertEqual(rect.maxX, 105, accuracy: 0.001)
         XCTAssertEqual(rect.minY, 8 - 24 * 0.05, accuracy: 0.001)
         XCTAssertEqual(rect.height, 24 * 1.05, accuracy: 0.001)
+    }
+
+    func test_secret_rect_inside_a_word_stays_inside_it() {
+        // "a=SECRET;b": the secret is chars 2..<8, followed by more of the word.
+        let word = CGRect(x: 0, y: 10, width: 100, height: 20)
+        let rect = MaskLayout.secretRect(word: word, line: word, wordLength: 10, secretStart: 2, secretEnd: 8)
+        XCTAssertEqual(rect.minX, 17.5, accuracy: 0.001)
+        XCTAssertEqual(rect.maxX, 85, accuracy: 0.001)
+    }
+
+    func test_secret_rect_covering_a_whole_word_overhangs_both_ends() {
+        let word = CGRect(x: 50, y: 10, width: 100, height: 20)
+        let rect = MaskLayout.secretRect(word: word, line: word, wordLength: 10, secretStart: 0, secretEnd: 10)
+        XCTAssertEqual(rect.minX, 47.5, accuracy: 0.001)
+        XCTAssertEqual(rect.maxX, 155, accuracy: 0.001)
     }
 
     func test_secret_rect_with_empty_word_falls_back_to_the_word() {

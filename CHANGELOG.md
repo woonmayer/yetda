@@ -2,6 +2,22 @@
 
 ## Next
 
+- **Secret masking works again on macOS 26.** 0.3.6 switched OCR to the fast
+  recognizer, which breaks keys apart (`sk-p ro j-…`, `=` read as `-`), so
+  most keys slipped through unmasked. Yetda reads with the accurate
+  recognizer again; the fast one is only a fallback when it fails.
+- More passwords are recognized by their label, even when they are plain
+  words: `DB_PASS=` / `ADMIN_PW=`, Korean labels (`비밀번호:`, `비번`,
+  `암호`, `패스워드`), quoted values with spaces, `password hunter2`,
+  `.netrc` lines, and command lines (`mysql -p…`, `--password=…`,
+  `curl -u user:…`, `sshpass -p`, `redis-cli -a`, `docker login -p`).
+  Placeholders such as `${VAR}`, `your-api-key-here`, `xxxxxxxx` and paths
+  (`PWD=/Users/…`) are left alone.
+- A mask that reaches the end of a word now goes a little past it, so the
+  last characters of a key no longer show beside the mask.
+- In `.env` files, a line after a secret is no longer taken for the tail of
+  a wrapped key, so each line keeps its name visible.
+
 ## 0.3.7
 
 - A new first-run permission guide shows Screen Recording and Accessibility

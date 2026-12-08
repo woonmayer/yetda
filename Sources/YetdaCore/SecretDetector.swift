@@ -25,11 +25,50 @@ public enum SecretDetector {
     // `password: hunter2`, `API_KEY="…"`: only the value is a secret. Names
     // that merely contain "key" (`SESSION_KEY`, but also `primary key: id`)
     // count only when the value looks random.
+    private static let name = #"[A-Z0-9_\-]*(?:key|secret|token|pass|pw|auth|credential)[A-Z0-9_\-]*"#
     private static let assignment = try! NSRegularExpression(
-        pattern: #"(?i)\b([A-Z0-9_\-]*(?:key|secret|token|passw(?:or)?d|pwd|auth|credential)[A-Z0-9_\-]*)["']?\s*[:=]\s*["']?([^\s"',;]{6,})"#
+        pattern: #"(?i)\b("# + name + #")["']?\s*[:=：]\s*["']?([^\s"',;]{6,})"#
+    )
+    /// `pwd = 'correct horse battery'`: a quoted value runs to its closing quote.
+    private static let quotedAssignment = try! NSRegularExpression(
+        pattern: #"(?i)\b("# + name + #")["']?\s*[:=：]\s*(["'])([^"'\n]{3,}?)\2"#
     )
     private static let strongName = try! NSRegularExpression(
-        pattern: #"(?i)api[_-]?key|private[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|pwd|credential"#
+        pattern: #"(?i)api[_-]?key|private[_-]?key|access[_-]?key|secret|token|passw(?:or)?d|passphrase|pwd|credential"#
+    )
+    /// `DB_PASS`, `ADMIN_PW`: short forms count only as a whole segment of the
+    /// name, so `BYPASS_CACHE` and `COMPASS_HEADING` aren't labels.
+    private static let passSegment = try! NSRegularExpression(
+        pattern: #"(?i)(?:^|[_\-])(?:pass|pw)(?:$|[_\-])"#
+    )
+
+    /// Labels and commands that say "the next thing is a password". Their
+    /// values are often plain words, so no randomness test; placeholders
+    /// (`${VAR}`, `<your-key>`) are still left alone. Every capture group
+    /// that matched is the secret.
+    private static let passwordContexts: [NSRegularExpression] = [
+        // 비밀번호: sunshine, 암호 = hunter22. ASCII values only, so UI text
+        // like "비밀번호: 8자 이상" or "암호화 방식" isn't hidden.
+        #"(?:비밀번호|비번|암호|패스워드)\s*[:=：]\s*([!-~]{4,})"#,
+        // .netrc: `login bob password sunshine`
+        #"(?i)\blogin\s+\S+\s+password\s+(\S+)"#,
+        // mysql -psunshine (attached; a bare `-p` prompts instead). Case
+        // sensitive: `-P` is the port.
+        #"\b(?:mysql|mysqldump|mysqladmin|mariadb|mariadb-dump)\b[^\n]*?\s-p([^\s-]\S*)"#,
+        // --password=hunter22, --password hunter22 (not --password-stdin)
+        #"(?:^|\s)--password(?:=|\s+)([^\s-]\S*)"#,
+        // curl -u user:password, --user 'user:two words'
+        #"\b(?:curl|wget|xh|http|https)\b[^\n]*?\s(?:-u|--user)(?:\s+|=)(?:'[^':\n]+:([^'\n]+)'|"[^":\n]+:([^"\n]+)"|[^\s:'"]+:(\S+))"#,
+        #"\bsshpass\s+-p\s*(\S+)"#,
+        #"\bredis-cli\b[^\n]*?\s-a\s+(\S+)"#,
+        #"\bdocker\s+login\b[^\n]*?\s-p\s+(\S+)"#,
+    ].map { try! NSRegularExpression(pattern: $0) }
+
+    /// A password label followed by just a space: `password hunter2`,
+    /// `비번 sunshine123`. Prose uses the same shape ("password reset link"),
+    /// so the value must contain something other than letters.
+    private static let spacedPassword = try! NSRegularExpression(
+        pattern: #"(?i)(?:\b(?:password|passwd|passphrase|pwd)|비밀번호|비번|암호|패스워드)[ \t]+([!-~]{4,})"#
     )
 
     // `INTERNAL_SIGNING=Qm9vT3lY…`: an env-style assignment of a random value
@@ -66,13 +105,31 @@ public enum SecretDetector {
                 if let range = Range(r, in: text) { ranges.append(range) }
             }
         }
-        for match in assignment.matches(in: text, range: whole) {
-            guard let nameRange = Range(match.range(at: 1), in: text),
-                  let valueRange = Range(match.range(at: 2), in: text) else { continue }
-            let name = String(text[nameRange])
-            let isStrong = strongName.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
-            let value = text[valueRange]
-            if isStrong ? !isPlaceholder(value) : looksRandom(value) { ranges.append(valueRange) }
+        for (regex, valueGroup) in [(assignment, 2), (quotedAssignment, 3)] {
+            for match in regex.matches(in: text, range: whole) {
+                guard let nameRange = Range(match.range(at: 1), in: text),
+                      let valueRange = Range(match.range(at: valueGroup), in: text) else { continue }
+                let value = text[valueRange]
+                if isStrongName(text[nameRange]) ? !isPlaceholder(value) : looksRandom(value) {
+                    ranges.append(valueRange)
+                }
+            }
+        }
+        for regex in passwordContexts {
+            for match in regex.matches(in: text, range: whole) {
+                for group in 1..<match.numberOfRanges {
+                    guard let range = Range(match.range(at: group), in: text),
+                          !isPlaceholder(text[range]) else { continue }
+                    ranges.append(range)
+                }
+            }
+        }
+        for match in spacedPassword.matches(in: text, range: whole) {
+            guard let range = Range(match.range(at: 1), in: text) else { continue }
+            let value = text[range]
+            if !value.allSatisfy(\.isLetter), !value.hasPrefix("("), !isPlaceholder(value) {
+                ranges.append(range)
+            }
         }
         for match in envAssignment.matches(in: text, range: whole) {
             // URLs and paths are left to the URL-password pattern.
@@ -111,11 +168,25 @@ public enum SecretDetector {
         "true", "false",
     ]
 
+    private static func isStrongName(_ name: Substring) -> Bool {
+        let name = String(name)
+        let all = NSRange(name.startIndex..., in: name)
+        return strongName.firstMatch(in: name, range: all) != nil
+            || passSegment.firstMatch(in: name, range: all) != nil
+    }
+
     /// `token=undefined`, `password: required`, `secret = ********`,
     /// `password: (none)`, `api_key=<your-key>`, `TOKEN=$GITHUB_TOKEN`,
-    /// `password: {{db_password}}`: a type, a stand-in or a reference, not a value.
+    /// `password: {{db_password}}`, `API_KEY=your-api-key-here`,
+    /// `secret: aaaaaaaa`: a type, a stand-in or a reference, not a value.
+    /// A path (`PWD=/Users/me/app`, the shell's working directory) is a
+    /// reference too.
     private static func isPlaceholder(_ value: Substring) -> Bool {
+        if value.hasPrefix("/") || value.hasPrefix("~/") { return true }
         if value.allSatisfy({ "*•●x.".contains($0) }) { return true }
+        if value.count >= 4, Set(value.lowercased()).count == 1 { return true }
+        let lower = value.lowercased()
+        if lower.hasPrefix("your-") || lower.hasPrefix("your_") || lower.hasPrefix("<your") { return true }
         if value.hasPrefix("$") || value.hasPrefix("{{") || value.hasPrefix("%")
             || (value.hasPrefix("<") && value.hasSuffix(">")) { return true }
         let word = value.trimmingCharacters(in: CharacterSet(charactersIn: "()[]{}<>")).lowercased()

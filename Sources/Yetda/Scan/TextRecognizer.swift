@@ -43,8 +43,8 @@ struct RecognizedLine: Sendable {
 /// On-device text recognition (Vision).
 enum TextRecognizer {
     /// Loads the OCR model in the background; the first recognition otherwise
-    /// takes a few seconds. macOS 26 and later start with the fast recognizer
-    /// because compiling the accurate model can take around 20 seconds.
+    /// takes a few seconds (on macOS 27, compiling the model can take around
+    /// 20 seconds after an OS update).
     static func warmUp(done: @escaping @Sendable () -> Void = {}) {
         DispatchQueue.global(qos: .utility).async {
             let started = ContinuousClock.now
@@ -109,14 +109,11 @@ enum TextRecognizer {
 
     private static let gate = NSLock()
     private static let busy = OSAllocatedUnfairLock(initialState: false)
-    private static let preferred = OSAllocatedUnfairLock(initialState: initialAttempt)
-
-    /// On macOS 26 and later the accurate recognizer can spend about 20 seconds
-    /// compiling; on macOS 27 it can then fail with E5RT error 13. The fast
-    /// recognizer starts immediately instead of holding every capture.
-    private static var initialAttempt: Attempt {
-        ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 ? .fast : .standard
-    }
+    /// Always starts with the accurate recognizer. The fast one starts
+    /// sooner but breaks keys apart ("sk-p ro j-…", `=` read as `-`), so the
+    /// secret patterns miss them; it is only a fallback when the accurate
+    /// one fails.
+    private static let preferred = OSAllocatedUnfairLock(initialState: Attempt.standard)
 
     /// Recognition setups, most capable first.
     private enum Attempt: Int, CaseIterable {

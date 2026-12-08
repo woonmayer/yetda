@@ -17,8 +17,12 @@ public enum MaskLayout {
         let charWidth = word.width / CGFloat(wordLength)
         let start = CGFloat(secretStart) * charWidth - charWidth / 4
         let end = CGFloat(secretEnd) * charWidth + charWidth / 2
-        let minX = word.minX + max(0, start)
-        let maxX = word.minX + min(word.width, end)
+        // Inside the word, stay inside it (the label before and the text
+        // after are not secret). At either end of the word, go past its box:
+        // Vision's boxes can stop short of the last characters, which then
+        // show beside the mask.
+        let minX = secretStart == 0 ? word.minX + start : word.minX + max(0, start)
+        let maxX = secretEnd >= wordLength ? word.minX + end : word.minX + min(word.width, end)
         let descender = line.height * 0.05
         return CGRect(x: minX, y: line.minY - descender, width: maxX - minX, height: line.height + descender)
     }
