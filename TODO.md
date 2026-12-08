@@ -42,3 +42,18 @@ the pitch, next to secret masking); collect everything outside it.
       README "Works with" table from "should work" to "tested".
 - [ ] Try the on-device model check on a Mac with Apple Intelligence on.
 - [ ] Menu bar icon in the app icon's style (now an SF Symbol camera).
+
+## Secret masking
+
+- [ ] **Say when the on-device model is off.** `LocalModel` silently does
+      nothing unless Apple Intelligence is on, so users can't tell why a
+      random-looking key wasn't hidden. Show its state in the menu (or the
+      permission guide) from `SystemLanguageModel.default.availability`, with
+      the reason in plain words: not supported on this Mac, Apple Intelligence
+      off, model still downloading, or **Mac and Siri languages differ**
+      (Apple Intelligence can't be turned on until they match; Settings shows
+      no switch at all). Link to Apple Intelligence & Siri settings.
+- [ ] Keep rules as the main detector. Measured 2026-12-08 on an M1 Pro: the
+      on-device model judging 30 OCR'd lines took 8–15 s per capture, caught
+      9/17 secrets (missed obvious `sk-proj-`/`AKIA` keys) and flagged
+      placeholders; rules took ~3 ms with 11/17 and no false positives.
