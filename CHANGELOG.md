@@ -2,6 +2,8 @@
 
 ## Next
 
+## 0.3.9
+
 - **The one-time OCR preparation no longer looks like a hang.** After
   installing Yetda or updating macOS, macOS prepares its text recognition
   for Yetda once, which takes up to a minute on macOS 27. Yetda starts it
